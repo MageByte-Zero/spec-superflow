@@ -70,17 +70,26 @@ changes/add-session-refresh/
 └── tasks.md      # ordered checkbox tasks and the check result for each task
 ```
 
-After the user approves that concrete plan:
+Register the plan, show the current `proposal.md` to the user, and only after their explicit approval record the receipt and start:
 
 ```bash
+ssf workflow start changes/add-session-refresh --path planned
+# Prints the proposal hash and token; only approve after the user has seen the current proposal.md
+ssf workflow approve changes/add-session-refresh \
+  --proposal-hash "<proposal sha256>" \
+  --token "<pending token>" \
+  --approval-quote "<the user's exact words>"
+
 ssf workflow start changes/add-session-refresh \
   --path planned \
   --confirm \
-  --reason "The user approved proposal.md and tasks.md"
+  --reason "The user approved the current proposal.md and tasks.md"
 
 ssf workflow complete changes/add-session-refresh \
   --verification-command "npm test"
 ```
+
+Editing `proposal.md`, `tasks.md`, specs or design after approval invalidates the receipt; show the changed plan and approve again.
 
 Planned work defaults to an `inline + final` execution plan. Add `--mode sdd` only when delegation is wanted. Run `ssf isolate <dir> --worktree` only when the change needs a separate checkout.
 

@@ -40,6 +40,18 @@ function developTrunkFixture(t) {
     return git('rev-parse', 'HEAD');
   };
   const start = (reason = 'approved plan') => {
+    // First register the concrete plan; the CLI refuses to execute without the
+    // user's recorded approval and prints the pending request.
+    spawnSync(process.execPath, [CLI, 'workflow', 'start', dir, '--path', 'planned'], { encoding: 'utf8' });
+    const pendingPath = join(dir, '.superpowers', 'sdd', 'approval-pending.json');
+    if (fs.existsSync(pendingPath)) {
+      const pending = JSON.parse(fs.readFileSync(pendingPath, 'utf8'));
+      const approved = spawnSync(process.execPath,
+        [CLI, 'workflow', 'approve', dir, '--proposal-hash', pending.proposal_sha256,
+          '--token', pending.token, '--approval-quote', reason],
+        { encoding: 'utf8' });
+      assert.equal(approved.status, 0, approved.stderr);
+    }
     const result = spawnSync(process.execPath, [CLI, 'workflow', 'start', dir, '--path', 'planned', '--confirm', '--reason', reason], { encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
   };

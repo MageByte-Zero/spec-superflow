@@ -19,7 +19,18 @@ function setup(t) {
   fs.writeFileSync(join(dir, 'proposal.md'), '# Need\nDeliver a working addition, within the requested scope.\n');
   fs.writeFileSync(join(dir, 'tasks.md'), '- [ ] 1 Add behavior; prove using tests\n');
   const cli = (...args) => spawnSync(process.execPath, ['scripts/spec-superflow.mjs', ...args], { encoding: 'utf8' });
-  const start = (...args) => cli('workflow', 'start', dir, '--path', 'planned', '--confirm', '--reason', 'User approved this plan', ...args);
+  const pendingPath = join(dir, '.superpowers', 'sdd', 'approval-pending.json');
+  const approve = () => {
+    const pending = JSON.parse(fs.readFileSync(pendingPath, 'utf8'));
+    return cli('workflow', 'approve', dir, '--proposal-hash', pending.proposal_sha256,
+      '--token', pending.token, '--approval-quote', 'User approved this plan');
+  };
+  const start = (...args) => {
+    // Register the plan and record the user's approval before entering executing.
+    cli('workflow', 'start', dir, '--path', 'planned');
+    if (fs.existsSync(pendingPath)) approve();
+    return cli('workflow', 'start', dir, '--path', 'planned', '--confirm', '--reason', 'User approved this plan', ...args);
+  };
   const commit = body => { fs.writeFileSync(join(root, 'code.txt'), body); git('add', 'code.txt'); git('commit', '-qm', body); return git('rev-parse', 'HEAD'); };
   return { root, dir, git, base, cli, start, commit };
 }

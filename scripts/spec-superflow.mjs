@@ -52,8 +52,10 @@ Usage: ssf <command> [options]
 Commands:
   workflow start <dir> --path direct --scope <request>
                         Start bounded work without a planning pack
-  workflow start <dir> --path planned --confirm --reason <approval> [--mode sdd]
-                        Start one approved plan; defaults to inline execution and final review
+  workflow start <dir> --path planned [--confirm --reason <decision>] [--mode sdd]
+                        Register a plan; without a matching approval it only creates the pending approval request
+  workflow approve <dir> --proposal-hash <sha256> --token <token> --approval-quote <words>
+                        Record the user's explicit approval of the current plan
   workflow complete <dir> --verification-command <command>
                         Run final verification once and record verified completion
   workflow complete <dir> --accept-risk --confirm --reason <decision>

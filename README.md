@@ -68,17 +68,26 @@ changes/add-session-refresh/
 └── tasks.md      # 有序 checkbox 任务及每项完成后的检查结果
 ```
 
-用户批准这份具体计划后开始执行：
+先登记待批准单，把当前 `proposal.md` 展示给用户；用户明确批准后再记录回执并进入执行：
 
 ```bash
+ssf workflow start changes/add-session-refresh --path planned
+# 输出 proposal hash 与 token；确认用户已看过当前 proposal.md 后再执行 approve
+ssf workflow approve changes/add-session-refresh \
+  --proposal-hash "<proposal sha256>" \
+  --token "<pending token>" \
+  --approval-quote "<用户批准原话>"
+
 ssf workflow start changes/add-session-refresh \
   --path planned \
   --confirm \
-  --reason "用户已批准 proposal.md 与 tasks.md"
+  --reason "用户已批准当前 proposal.md 与 tasks.md"
 
 ssf workflow complete changes/add-session-refresh \
   --verification-command "npm test"
 ```
+
+批准后修改 `proposal.md`、`tasks.md`、specs 或 design 会使回执失效，必须重新展示并重新批准。
 
 `planned` 默认生成 `inline + final` 执行计划。只有明确需要委派时才增加 `--mode sdd`；只有确实需要独立目录时才运行 `ssf isolate <dir> --worktree`。
 

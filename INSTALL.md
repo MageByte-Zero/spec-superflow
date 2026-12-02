@@ -18,7 +18,7 @@
 新任务只有两个入口，不再先填任务/文件数量问卷或选择五种工作流。
 
 - **直接执行**：目标和验证方式明确时，`ssf workflow start <dir> --path direct --scope "请求的结果与边界"`。不创建规划包或执行计划。
-- **规划后执行**：一起写 proposal.md（范围、验收、风险）和 tasks.md（有序任务、证明）；specs/design 按需。用户批准这份具体计划后，`ssf workflow start <dir> --path planned --confirm --reason "已有批准"`，直接进入 executing。默认 Native + final，不手写契约、不生成模式推荐凭据、不逐阶段确认。
+- **规划后执行**：一起写 proposal.md（范围、验收、风险）和 tasks.md（有序任务、证明）；specs/design 按需。先运行 `ssf workflow start <dir> --path planned` 登记待批准单（输出 proposal hash 与 token，未批准时拒绝执行）；把当前 proposal 展示给用户，用户明确批准后运行 `ssf workflow approve <dir> --proposal-hash <hash> --token <token> --approval-quote "<用户原话>"`，再运行 `ssf workflow start <dir> --path planned --confirm --reason "<决定>"` 进入 executing。批准后任何规划产物改动都会使回执失效，必须重新展示并重新批准。默认 Native + final，不手写契约、不生成模式推荐凭据、不逐阶段确认。
 - **交付**：`ssf workflow complete <dir> --verification-command "npm test"` 执行最终验证一次；planned 还检查当前审查、任务完成和已有 delta specs 同步。不要先重复跑同一套全量检查。普通调试留在 executing。
 - **接受风险**：只有用户明确接受已知问题时使用 `workflow complete --accept-risk --confirm --reason "决定与未解决问题"`；保留 fail/未完成任务，结果为 accepted-risk，不自动合并或删除分支。
 
