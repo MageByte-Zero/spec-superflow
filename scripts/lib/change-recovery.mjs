@@ -197,7 +197,7 @@ function selectNextAction(changeDir, state, terminal, checkpoint, blockers, exec
   }
   if (blockers[0]?.code === 'EXECUTION_PLAN_STALE') {
     const failures = execution.failures.join('; ');
-    if (state.workflow_variant === 'planned') return { skill: 'spec-writer', command: null, reason: 'Approved inputs changed: review the changed scope once and use workflow start --path planned --confirm --reason; use execution resync only for an explicitly nonsemantic correction' };
+    if (state.workflow_variant === 'planned') return { skill: 'spec-writer', command: null, reason: 'Approved inputs changed: review the changed scope once, register it with workflow start --path planned, obtain a fresh workflow approve receipt for the current proposal, then start --confirm --reason; use execution resync only for an explicitly nonsemantic correction' };
     const stage = failures.includes('artifacts hash mismatch') ? 'specifying'
       : failures.includes('contract hash mismatch') ? 'bridging' : null;
     if (stage) return { skill: stage === 'bridging' ? 'contract-builder' : 'spec-writer',

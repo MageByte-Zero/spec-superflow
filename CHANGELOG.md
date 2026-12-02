@@ -6,6 +6,10 @@ The format loosely follows Keep a Changelog.
 
 ## [Unreleased]
 
+### Fixed
+
+- Require a two-phase, content-bound human approval before a planned change can enter executing. `workflow start --path planned` now only registers a pending request (proposal hash + one-time token) and refuses to execute without a matching `workflow approve` receipt containing the user's exact approval; any later edit to proposal.md, tasks.md, specs or design invalidates the receipt. This prevents starting implementation when the user has never seen the current plan and removes the misleading "do not ask again" prompt. `workflow show` exposes the approval hash, quote, timestamp and validity.
+
 ## [2.1.0] - 2026-10-26
 
 ### Changed
