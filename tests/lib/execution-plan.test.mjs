@@ -6,7 +6,7 @@ import { existsSync, lstatSync, cpSync, mkdtempSync, mkdirSync, readdirSync, rea
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
-  adjudicateWave, createGitRangeValidator, createPlan as createRawPlan, describeWaves, readCurrentReview, readPlan,
+  adjudicateWave, createGitRangeValidator, createPlan as createRawPlan, describeReviews, describeWaves, readCurrentReview, readPlan,
   recordReview, resyncPlan, validatePlan, writePlan, writePlanRevision,
 } from '../../scripts/lib/execution-plan.mjs';
 import { createRecommendationReceipt, recommendExecutionModes, validateRecommendationReceiptStructure } from '../../scripts/lib/execution-recommendation.mjs';
@@ -1770,5 +1770,85 @@ describe('resolved final review rounds', () => {
     const fixed = createRepairCommit('round2');
     recordReview(changeDir, 'final', { status: 'pass', base: gitRefs.base, head: fixed, report: writeReviewReport('round2-pass.md') });
     assert.equal(readCurrentReview(changeDir, 'final', plan).status, 'pass');
+  });
+});
+
+describe('adjudicated final review keeps the complete review base', () => {
+  // 复现：`review_policy: final` 下 `validateRepairContinuity` 要求修复复审
+  // `base == 前一份回执的 base`（完整 merge-base..HEAD 区间），而
+  // `validateAdjudicationLedgerEvidence` 曾无条件要求被裁决消费的回执
+  // `base == 裁决时的 head`。两条规则互斥 → 台账永久不可校验，
+  // `ssf execution show` / `adjudicate` / `review` 全部抛错。
+  it('records an adjudicated final repair review and keeps the ledger readable', () => {
+    const plan = createPlan(changeDir, {
+      mode: 'inline', reviewPolicy: 'final', source: 'user-confirmed',
+      rationale: 'final review adjudication must stay auditable',
+      waves: [{ id: 'w1', strategy: 'serial', tasks: ['1.1'], depends_on: [] }],
+    });
+    writePlan(changeDir, plan);
+
+    // 三次未解决失败：final 策略下每份回执都保留完整 base，head 递进。
+    let head = gitRefs.head;
+    let failedHead;
+    for (let failure = 1; failure <= 3; failure += 1) {
+      failedHead = head;
+      recordReview(changeDir, 'final', {
+        status: 'fail', base: gitRefs.base, head,
+        report: writeReviewReport(`final-breaker-${failure}.md`),
+      });
+      head = createRepairCommit(`final-breaker-${failure}`);
+    }
+
+    let [wave] = describeReviews(changeDir, plan);
+    assert.equal(wave.repair.status, 'adjudication-required');
+    assert.equal(wave.repair.failure_count, 3);
+    assert.equal(wave.retryable, false);
+
+    const authorization = adjudicateWave(changeDir, 'final', {
+      decision: 'allow-review', confirmed: true,
+      reason: 'Human reviewed the third final failure and authorizes one continuous review.',
+    });
+    assert.equal(authorization.status, 'authorized');
+    assert.equal(authorization.previous_head, failedHead);
+
+    // 授权审查 MUST 保留完整 final base（`Final repair must retain the complete
+    // review base`），head 递进 —— 这正是台账校验曾经拒绝的形态。
+    const authorizedHead = createRepairCommit('final-authorized');
+    recordReview(changeDir, 'final', {
+      status: 'fail', base: gitRefs.base, head: authorizedHead,
+      report: writeReviewReport('final-authorized-fail.md'),
+    });
+
+    // 台账 MUST 仍可校验：失败的授权审查回到 adjudication-required，MUST NOT 锁死读取路径。
+    [wave] = describeReviews(changeDir, plan);
+    assert.equal(wave.repair.status, 'adjudication-required');
+    assert.equal(wave.repair.failure_count, 4);
+    assert.equal(wave.adjudication.status, 'consumed');
+    assert.equal(wave.adjudication.active, false);
+    assert.equal(wave.receipt.status, 'fail');
+
+    // 第二次裁决 MUST 可记录（熔断出口不得被自己的校验锁死）。
+    const second = adjudicateWave(changeDir, 'final', {
+      decision: 'allow-review', confirmed: true,
+      reason: 'Human reviewed the fourth final failure and authorizes one more continuous review.',
+    });
+    assert.equal(second.status, 'authorized');
+    assert.equal(second.failure_count, 4);
+    assert.equal(second.previous_head, authorizedHead);
+
+    // 台账 MUST 拒绝真正的篡改：被裁决消费的回执 head 早于裁决时的 head。
+    const ledgerPath = join(
+      getPlanScopedPaths(changeDir, plan).adjudications,
+      `${Buffer.from('final').toString('base64url')}.json`,
+    );
+    const ledger = JSON.parse(readFileSync(ledgerPath, 'utf8'));
+    const original = readFileSync(ledgerPath, 'utf8');
+    const consumed = ledger.adjudications.find(entry => entry.status === 'consumed');
+    consumed.review.head = gitRefs.base;
+    writeFileSync(ledgerPath, `${JSON.stringify(ledger, null, 2)}\n`);
+    assert.throws(() => describeReviews(changeDir, plan),
+      /adjudication evidence|continuous from the adjudicated head|non-empty/i);
+    writeFileSync(ledgerPath, original);
+    assert.doesNotThrow(() => describeReviews(changeDir, plan));
   });
 });

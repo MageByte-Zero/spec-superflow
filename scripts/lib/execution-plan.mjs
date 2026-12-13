@@ -1025,7 +1025,25 @@ function validateAdjudicationLedgerEvidence(changeDir, plan, waveId, ledger) {
       expectedStatuses: REVIEW_STATUSES,
       label: `${label} consumed review`,
     });
-    if (entry.review.base !== entry.previous_head || entry.review.base === entry.review.head) {
+    // `review_policy: final` pins every final receipt to the complete
+    // merge-base..HEAD range: `validateRepairContinuity` requires
+    // `nextReceipt.base === previousReceipt.base` and `validateRepairStateEvidence`
+    // requires `failure.base === previousFailure.base`. A consumed review therefore
+    // cannot also start at the adjudicated head — the two rules are mutually
+    // exclusive, and enforcing the wave rule here made the ledger permanently
+    // unreadable, locking out `execution show`, `execution adjudicate`, and
+    // `execution review` (which reads the ledger through `readActiveAdjudication`).
+    // Final continuity is proven the same way the record path enforces it:
+    // ancestry from the adjudicated head plus a strictly newer head.
+    if (plan.review_policy === 'final') {
+      if (entry.review.base !== entry.failed_receipt.base) {
+        throw new Error(`${label} consumed final review must retain the complete review base`);
+      }
+      if (entry.review.head === entry.previous_head) {
+        throw new Error(`${label} consumed final review must cover a new head beyond the adjudicated head`);
+      }
+      validateReviewRange(changeDir, entry.previous_head, entry.review.head);
+    } else if (entry.review.base !== entry.previous_head || entry.review.base === entry.review.head) {
       throw new Error(`${label} consumed review must be a non-empty range continuous from the adjudicated head`);
     }
     const expectedReview = entry.review.status === 'fail'
