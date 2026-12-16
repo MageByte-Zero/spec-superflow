@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { validateTemplateArtifact } from '../../scripts/lib/template-conformance.mjs';
 
 const ROOT = process.cwd();
-const read = file => readFileSync(join(ROOT, file), 'utf8');
+const read = file => readFileSync(join(ROOT, file), 'utf8').replace(/\r\n?/g, '\n');
 
 describe('planning template conformance', () => {
   it('accepts the bundled proposal, design and tasks templates', () => {
