@@ -16,6 +16,7 @@ import { getOverlayPaths } from './sdd-overlay.mjs';
 import { computeArtifactsHash } from './hash.mjs';
 import { findCanonicalSpecFiles } from './spec-paths.mjs';
 import { hashReceipt } from './execution-recommendation.mjs';
+import { inspectTemplateConformance } from './template-conformance.mjs';
 
 const HASH_PATTERN = /^sha256:[0-9a-f]{64}$/i;
 const TOKEN_PATTERN = /^[0-9a-f]{32,128}$/i;
@@ -112,20 +113,30 @@ export function inspectPlanCompleteness(changeDir) {
     }
   }
 
+  const templateErrors = inspectTemplateConformance(changeDir).issues.map(issue => issue.message);
   const uniqueMissing = [...new Set(missing)];
   return {
-    complete: uniqueMissing.length === 0 && errors.length === 0,
+    complete: uniqueMissing.length === 0 && errors.length === 0 && templateErrors.length === 0,
     missing: uniqueMissing,
     errors,
+    templateErrors,
     capabilities,
     artifacts,
   };
+}
+
+function templateFailure(inspection) {
+  return [
+    'Planning artifacts must follow the bundled SSF templates.',
+    ...(inspection.templateErrors?.length ? [inspection.templateErrors.join(' ')] : []),
+  ].join(' ');
 }
 
 function completenessFailure(inspection) {
   const details = [];
   if (inspection.missing.length) details.push(`missing or empty: ${inspection.missing.join(', ')}`);
   details.push(...inspection.errors);
+  if (inspection.templateErrors?.length) details.push(...inspection.templateErrors);
   return [
     'Planned approval requires the complete planning set: proposal.md, design.md, tasks.md, and one non-empty specs/<capability>/spec.md for every capability declared in the design.md "## 受影响能力（Affected Capabilities）" section.',
     ...(details.length ? [`${details.join('; ')}.`] : []),
@@ -145,6 +156,7 @@ function normalizeMinimalPlan(value) {
 export function assertPlannablePlan(changeDir, options = {}) {
   const description = normalizeMinimalPlan(options.minimalPlan);
   const inspection = inspectPlanCompleteness(changeDir);
+  if (inspection.templateErrors.length) throw new Error(templateFailure(inspection));
   if (!description && !inspection.complete) throw new Error(completenessFailure(inspection));
   return {
     ...inspection,

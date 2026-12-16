@@ -16,8 +16,8 @@ function setup(t) {
   fs.writeFileSync(join(root, '.gitignore'), 'changes/\n'); git('add', '.'); git('commit', '-qm', 'base');
   const base = git('rev-parse', 'HEAD'); git('switch', '-c', 'feature');
   const dir = join(root, 'changes/demo'); fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(join(dir, 'proposal.md'), '# Need\nDeliver a working addition, within the requested scope.\n');
-  fs.writeFileSync(join(dir, 'tasks.md'), '- [ ] 1 Add behavior; prove using tests\n');
+  fs.writeFileSync(join(dir, 'proposal.md'), '# 变更提案\n\n## 背景（Why）\n\nCompact workflow fixture.\n\n## 变更内容（What Changes）\n\n- Deliver a working addition.\n\n## 范围（Scope）\n\n### 范围内（In Scope）\n\n- Requested scope.\n\n### 范围外（Out of Scope）\n\n- Unrelated work.\n\n## 影响与验证\n\n- Verification: tests.\n');
+  fs.writeFileSync(join(dir, 'tasks.md'), '# 实现任务\n\n## 交付与证明\n\n| 批次 | 交付结果 | 依赖 | 证明 |\n|---|---|---|---|\n| 1 | Behavior added | 无 | tests |\n\n## 任务\n\n- [ ] **1.1 Add behavior**：prove using tests\n');
   const cli = (...args) => spawnSync(process.execPath, ['scripts/spec-superflow.mjs', ...args], { encoding: 'utf8' });
   const pendingPath = join(dir, '.superpowers', 'sdd', 'approval-pending.json');
   const approve = () => {
@@ -88,7 +88,7 @@ test('planned completion requires current tasks, review and passing verification
   const head = f.commit('implementation');
   const verify = () => f.cli('workflow', 'complete', f.dir, '--verification-command', 'node -e "process.exit(0)"');
   assert.notEqual(verify().status, 0);
-  fs.writeFileSync(join(f.dir, 'tasks.md'), '- [x] 1 Add behavior; prove using tests\n');
+  fs.writeFileSync(join(f.dir, 'tasks.md'), '# 实现任务\n\n## 交付与证明\n\n| 批次 | 交付结果 | 依赖 | 证明 |\n|---|---|---|---|\n| 1 | Behavior added | 无 | tests |\n\n## 任务\n\n- [x] **1.1 Add behavior**：prove using tests\n');
   assert.notEqual(verify().status, 0);
   const report = join(f.dir, '.superpowers/sdd/reviews/final.md'); fs.writeFileSync(report, 'Scope and implementation reviewed.');
   recordReview(f.dir, 'final', { status: 'pass', base: f.base, head, report });
@@ -128,7 +128,7 @@ test('repair budget counts the same issue, not unrelated findings', t => {
 test('planned verification cannot certify dirty implementation outside the reviewed snapshot', t => {
   const f = setup(t); assert.equal(f.start().status, 0);
   const head = f.commit('implementation');
-  fs.writeFileSync(join(f.dir, 'tasks.md'), '- [x] 1 Add behavior; prove using tests\n');
+  fs.writeFileSync(join(f.dir, 'tasks.md'), '# 实现任务\n\n## 交付与证明\n\n| 批次 | 交付结果 | 依赖 | 证明 |\n|---|---|---|---|\n| 1 | Behavior added | 无 | tests |\n\n## 任务\n\n- [x] **1.1 Add behavior**：prove using tests\n');
   const report = join(f.dir, '.superpowers/sdd/reviews/final.md'); fs.writeFileSync(report, 'Reviewed');
   recordReview(f.dir, 'final', { status: 'pass', base: f.base, head, report });
   const script = join(f.dir, 'mutate.cjs'); fs.writeFileSync(script, "require('fs').appendFileSync('code.txt', 'unreviewed');");

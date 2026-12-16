@@ -31,10 +31,10 @@ function developTrunkFixture(t) {
   git('commit', '-qm', 'base');
   const dir = join(root, 'changes', 'demo');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(join(dir, 'tasks.md'), '# Tasks\n\n- [ ] 1 do the work\n');
-  fs.writeFileSync(join(dir, 'proposal.md'), '# Proposal\n\n## Why\n\nTrunk-branch review-anchor regression coverage.\n\n## What Changes\n\n- Record the start anchor and use it for the final review range.\n');
+  fs.writeFileSync(join(dir, 'tasks.md'), '# 实现任务\n\n## 交付与证明\n\n| 批次 | 交付结果 | 依赖 | 证明 |\n|---|---|---|---|\n| 1 | Anchor recorded | 无 | tests |\n\n## 任务\n\n- [ ] **1.1 do the work**：prove using tests\n');
+  fs.writeFileSync(join(dir, 'proposal.md'), '# 变更提案\n\n## 背景（Why）\n\nTrunk-branch review-anchor regression coverage.\n\n## 变更内容（What Changes）\n\n- Record the start anchor and use it for the final review range.\n\n## 范围（Scope）\n\n### 范围内（In Scope）\n\n- Review anchor.\n\n### 范围外（Out of Scope）\n\n- Unrelated workflow changes.\n\n## 影响与验证\n\n- Verification: anchor tests.\n');
   fs.mkdirSync(join(dir, 'specs', 'demo'), { recursive: true });
-  fs.writeFileSync(join(dir, 'design.md'), '# Design\n\n## 受影响能力（Affected Capabilities）\n\n- `demo`\n');
+  fs.writeFileSync(join(dir, 'design.md'), '# 技术设计\n\n## 受影响能力（Affected Capabilities）\n\n- `demo`\n\n## 已知事实与约束\n\n- Fixture.\n\n## 目标与非目标\n\n- 目标/非目标 fixture.\n\n## 决策（Decisions）\n\n### 决策：fixture\n\n- 选择：fixture.\n\n## 风险与验证\n\n- 风险 → 缓解 → tests\n');
   fs.writeFileSync(join(dir, 'specs', 'demo', 'spec.md'), '# Spec\n\n## ADDED Requirements\n\n### Requirement: demo\n\nThe system SHALL demo.\n');
   const commit = (name, content) => {
     fs.writeFileSync(join(root, name), content);
@@ -92,7 +92,7 @@ test('a re-approved scope change keeps the earliest start anchor', t => {
   f.start();
   // A second start happens after work already exists, so the range must still
   // begin at the first entry into executing.
-  fs.writeFileSync(join(f.dir, 'tasks.md'), '# Tasks\n\n- [ ] 1 do the work\n- [ ] 2 cover it\n');
+  fs.writeFileSync(join(f.dir, 'tasks.md'), '# 实现任务\n\n## 交付与证明\n\n| 批次 | 交付结果 | 依赖 | 证明 |\n|---|---|---|---|\n| 1 | work | 无 | tests |\n\n## 任务\n\n- [ ] **1.1 do the work**：prove\n- [ ] **1.2 cover it**：prove\n');
   const second = f.commit('extra.txt', 'extra\n');
   assert.notEqual(second, first);
   f.start('re-approved scope');
@@ -222,7 +222,7 @@ test('a re-approved executing change inherits the isolation anchor instead of ta
   const mid = f.commit('impl.txt', 'impl\n');
   assert.notEqual(mid, anchor);
   // Re-approving after a tasks.md edit must reuse A, not adopt HEAD (B) and skip A->B.
-  fs.writeFileSync(join(f.dir, 'tasks.md'), '# Tasks\n\n- [ ] 1 do the work\n- [ ] 2 cover it\n');
+  fs.writeFileSync(join(f.dir, 'tasks.md'), '# 实现任务\n\n## 交付与证明\n\n| 批次 | 交付结果 | 依赖 | 证明 |\n|---|---|---|---|\n| 1 | work | 无 | tests |\n\n## 任务\n\n- [ ] **1.1 do the work**：prove\n- [ ] **1.2 cover it**：prove\n');
   f.start('re-approved scope');
   assert.equal(readState(f.dir).review_base, anchor);
   const head = f.commit('impl2.txt', 'impl2\n');
@@ -238,7 +238,7 @@ test('a re-approved executing change with no known anchor never records HEAD', t
   f.forgetAnchor();
   const mid = f.commit('impl.txt', 'impl\n');
   assert.notEqual(mid, start);
-  fs.writeFileSync(join(f.dir, 'tasks.md'), '# Tasks\n\n- [ ] 1 do the work\n- [ ] 2 cover it\n');
+  fs.writeFileSync(join(f.dir, 'tasks.md'), '# 实现任务\n\n## 交付与证明\n\n| 批次 | 交付结果 | 依赖 | 证明 |\n|---|---|---|---|\n| 1 | work | 无 | tests |\n\n## 任务\n\n- [ ] **1.1 do the work**：prove\n- [ ] **1.2 cover it**：prove\n');
   f.start('re-approved scope');
   // The start is genuinely unknown, so it must not guess HEAD and silently narrow
   // the range; the change stays blocked until the anchor is backfilled.

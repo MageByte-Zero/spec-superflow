@@ -21,11 +21,11 @@ function setup(t) {
   git('commit', '-qm', 'base');
   const dir = join(root, 'changes', 'demo');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(join(dir, 'proposal.md'), '# Proposal\n\n## Why\n\nApproval gate regression coverage.\n\n## What Changes\n\n- Require a recorded user approval.\n');
+  fs.writeFileSync(join(dir, 'proposal.md'), '# 变更提案\n\n## 背景（Why）\n\nApproval gate regression coverage.\n\n## 变更内容（What Changes）\n\n- Require a recorded user approval.\n\n## 范围（Scope）\n\n### 范围内（In Scope）\n\n- Planned approval receipt.\n\n### 范围外（Out of Scope）\n\n- Unrelated workflow changes.\n\n## 影响与验证\n\n- Verification: planned approval tests.\n');
   fs.mkdirSync(join(dir, 'specs', 'demo'), { recursive: true });
-  fs.writeFileSync(join(dir, 'design.md'), '# Design\n\n## 受影响能力（Affected Capabilities）\n\n- `demo`\n\n## 已知事实\n\n- Regression fixture.\n');
+  fs.writeFileSync(join(dir, 'design.md'), '# 技术设计\n\n## 受影响能力（Affected Capabilities）\n\n- `demo`\n\n## 已知事实与约束\n\n- Regression fixture.\n\n## 目标与非目标\n\n- 目标：require recorded approval；非目标：不改变执行流程。\n\n## 决策（Decisions）\n\n### 决策：recorded approval\n\n- 选择：hash-bound receipt.\n- 理由：regression fixture.\n- 替代方案：none.\n- 后果：none.\n\n## 风险与验证\n\n- 风险 → 缓解 → tests\n');
   fs.writeFileSync(join(dir, 'specs', 'demo', 'spec.md'), '# Spec\n\n## ADDED Requirements\n\n### Requirement: demo\n\nThe system SHALL demo.\n\n#### Scenario: demo\n\n- **WHEN** a\n- **THEN** b\n');
-  fs.writeFileSync(join(dir, 'tasks.md'), '# Tasks\n\n- [ ] 1 Implement the gate; prove using tests\n');
+  fs.writeFileSync(join(dir, 'tasks.md'), '# 实现任务\n\n## 交付与证明\n\n| 批次 | 交付结果 | 依赖 | 证明 |\n|---|---|---|---|\n| 1 | Gate enforced | 无 | tests |\n\n## 任务\n\n- [ ] **1.1 Implement the gate**：prove using tests\n');
   const cli = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
   const pendingPath = join(dir, '.superpowers', 'sdd', 'approval-pending.json');
   const approvalPath = join(dir, '.superpowers', 'sdd', 'approval.json');
@@ -167,6 +167,16 @@ test('planned start rejects a proposal-only plan before writing a pending reques
   assert.equal(fs.existsSync(f.pendingPath), false);
 });
 
+test('planned start rejects non-template planning artifacts before creating a pending request', t => {
+  const f = setup(t);
+  fs.writeFileSync(join(f.dir, 'proposal.md'), '# proposal: demo\n\n## Why\n\nCopied from a historical change.\n\n## What Changes\n\n- Non-template structure.\n');
+  const result = f.request();
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /templates\/proposal\.md/);
+  assert.match(result.stderr, /ssf runtime asset read/);
+  assert.equal(fs.existsSync(f.pendingPath), false);
+});
+
 test('the approval request names every artifact and its hash', t => {
   const f = setup(t);
   const result = f.request();
@@ -226,7 +236,7 @@ test('approve rejects an artifacts hash that differs from the request', t => {
 test('a declared capability without its spec is rejected', t => {
   const f = setup(t);
   fs.writeFileSync(join(f.dir, 'design.md'),
-    '# Design\n\n## 受影响能力（Affected Capabilities）\n\n- `demo`\n- `other`\n');
+    '# 技术设计\n\n## 受影响能力（Affected Capabilities）\n\n- `demo`\n- `other`\n\n## 已知事实与约束\n\n- Fixture.\n\n## 目标与非目标\n\n- 目标/非目标 fixture.\n\n## 决策（Decisions）\n\n### 决策：fixture\n\n- 选择：fixture.\n\n## 风险与验证\n\n- 风险 → 缓解 → tests\n');
   const result = f.request();
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /specs\/other\/spec\.md/);
