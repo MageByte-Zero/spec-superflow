@@ -2,7 +2,7 @@
 // Tests for scripts/lib/hash.mjs
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import crypto from 'node:crypto';
@@ -81,6 +81,34 @@ describe('hash: computeArtifactsHash()', () => {
 
     writeFileSync(join(tempDir, 'tasks.md'), '# Tasks\n\n- [x] 1.1 Changed task text\n- [ ] 1.2 Keep second task\n');
     assert.notEqual(hashMod.computeArtifactsHash(tempDir), before);
+  });
+
+  it('binds spec paths so moving an unchanged spec changes the hash', () => {
+    const dir = mkdtempSync(join(tempDir, 'path-'));
+    writeFileSync(join(dir, 'proposal.md'), 'proposal');
+    mkdirSync(join(dir, 'specs', 'alpha'), { recursive: true });
+    writeFileSync(join(dir, 'specs', 'alpha', 'spec.md'), 'same content');
+    const before = hashMod.computeArtifactsHash(dir);
+
+    mkdirSync(join(dir, 'specs', 'beta'), { recursive: true });
+    renameSync(join(dir, 'specs', 'alpha', 'spec.md'), join(dir, 'specs', 'beta', 'spec.md'));
+    const after = hashMod.computeArtifactsHash(dir);
+
+    assert.notEqual(before, after);
+  });
+
+  it('binds file boundaries so shifting bytes between artifacts changes the hash', () => {
+    const dir = mkdtempSync(join(tempDir, 'boundary-'));
+    mkdirSync(join(dir, 'specs', 'alpha'), { recursive: true });
+    writeFileSync(join(dir, 'proposal.md'), 'ab');
+    writeFileSync(join(dir, 'specs', 'alpha', 'spec.md'), 'c');
+    const before = hashMod.computeArtifactsHash(dir);
+
+    writeFileSync(join(dir, 'proposal.md'), 'a');
+    writeFileSync(join(dir, 'specs', 'alpha', 'spec.md'), 'bc');
+    const after = hashMod.computeArtifactsHash(dir);
+
+    assert.notEqual(before, after);
   });
 
   it('reads canonical specs in sorted order for determinism', () => {

@@ -23,6 +23,8 @@ export function getOverlayPaths(changeDir) {
     executionPlan: join(root, 'execution-plan.json'),
     executionRecommendation: join(root, 'execution-recommendation.json'),
     workflowSelection: join(root, 'workflow-selection.json'),
+    approvalPending: join(root, 'approval-pending.json'),
+    approval: join(root, 'approval.json'),
     reviews: join(root, 'reviews'),
   };
 }

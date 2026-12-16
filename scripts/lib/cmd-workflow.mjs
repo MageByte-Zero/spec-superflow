@@ -22,6 +22,7 @@ import {
   isDirectWorkflowReceipt,
 } from './workflow-recommendation.mjs';
 import { readState, writeState } from './state-loader.mjs';
+import { ensurePendingApproval, inspectApproval, recordApproval, describeApproval } from './planned-approval.mjs';
 
 const OPTIONS = {
   path: { type: 'string' },
@@ -49,6 +50,11 @@ const OPTIONS = {
   mode: { type: 'string' },
   confirm: { type: 'boolean', default: false },
   reason: { type: 'string' },
+  'proposal-hash': { type: 'string' },
+  'artifacts-hash': { type: 'string' },
+  'minimal-plan': { type: 'string' },
+  token: { type: 'string' },
+  'approval-quote': { type: 'string' },
   'scope-confirmation': { type: 'string' },
   'focused-review': { type: 'string' },
   'verification-command': { type: 'string' },
@@ -95,15 +101,16 @@ export async function run(args) {
   const { positionals, values } = parsed;
   const [subcommand, changeDir] = positionals;
   if (values.help || subcommand === undefined) return printHelp();
-  if (!['start', 'complete', 'recommend', 'select', 'accept', 'evidence', 'escalate', 'show'].includes(subcommand)) {
-    return fail('Usage: ssf workflow <start|complete|recommend|select|accept|evidence|escalate|show> <change-dir>', 2);
+  if (!['start', 'approve', 'complete', 'recommend', 'select', 'accept', 'evidence', 'escalate', 'show'].includes(subcommand)) {
+    return fail('Usage: ssf workflow <start|approve|complete|recommend|select|accept|evidence|escalate|show> <change-dir>', 2);
   }
   if (positionals.length !== 2 || !changeDir) {
-    return fail('Usage: ssf workflow <start|complete|recommend|select|accept|evidence|escalate|show> <change-dir>', 2);
+    return fail('Usage: ssf workflow <start|approve|complete|recommend|select|accept|evidence|escalate|show> <change-dir>', 2);
   }
 
   try {
     if (subcommand === 'start') return start(changeDir, values);
+    if (subcommand === 'approve') return approve(changeDir, values);
     requireStateFile(changeDir);
     if (subcommand === 'complete') return complete(changeDir, values);
     const state = readState(changeDir);
@@ -135,6 +142,85 @@ export async function run(args) {
 function safeText(value, label) {
   if (typeof value !== 'string' || !value.trim() || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(value)) throw new UsageError(`${label} requires non-empty single-line text`);
   return value.trim();
+}
+
+function approve(dir, values) {
+  checkChangePath(dir);
+  const proposalHash = safeText(values['proposal-hash'], '--proposal-hash');
+  if (!/^sha256:[0-9a-f]{64}$/i.test(proposalHash)) throw new UsageError('--proposal-hash must be sha256:<64 hex characters>');
+  const token = safeText(values.token, '--token');
+  if (!/^[0-9a-f]{32,128}$/i.test(token)) throw new UsageError('--token must be the token printed by workflow start');
+  const quote = safeText(values['approval-quote'], '--approval-quote');
+  const artifactsHash = values['artifacts-hash'] === undefined
+    ? null
+    : safeText(values['artifacts-hash'], '--artifacts-hash');
+  if (artifactsHash !== null && !/^sha256:[0-9a-f]{64}$/i.test(artifactsHash)) {
+    throw new UsageError('--artifacts-hash must be sha256:<64 hex characters>');
+  }
+  const receipt = recordApproval(dir, { proposalHash, artifactsHash, token, quote });
+  return print({
+    ok: true,
+    source: 'user-approval',
+    proposal_sha256: receipt.proposal_sha256,
+    artifacts_hash: receipt.artifacts_hash,
+    approval_quote: receipt.approval_quote,
+    approved_at: receipt.approved_at,
+    minimal_plan: receipt.minimal_plan,
+    minimal_plan_description: receipt.minimal_plan_description,
+  }, values.json);
+}
+
+// A planned start without a matching receipt never enters executing. It only
+// registers the concrete plan snapshot (hash + one-time token) and tells the
+// caller exactly how to obtain the user's approval before retrying.
+function refusePlannedStart(dir, state, approval, pending, json) {
+  const detail = approval.status === 'stale'
+    ? `The recorded approval no longer covers the current plan (${approval.failures.join('; ')}).`
+    : approval.status === 'invalid'
+      ? `The recorded approval is invalid (${approval.failures.join('; ')}).`
+      : 'The user approval of this concrete plan is not recorded.';
+  const artifacts = Array.isArray(pending.artifacts) ? pending.artifacts : [];
+  const lines = [
+    `Planned execution is blocked. ${detail}`,
+    'Required planning set: proposal.md, design.md, tasks.md, and one non-empty specs/<capability>/spec.md for every capability declared in design.md.',
+    'Planning artifacts (sha256):',
+    ...(artifacts.length
+      ? artifacts.map(artifact => `  ${artifact.path}  ${artifact.sha256 ?? '(missing)'}`)
+      : [`  proposal.md  ${pending.proposal_sha256}`]),
+    `Artifacts sha256: ${pending.artifacts_hash}`,
+  ];
+  if (pending.minimal_plan === true) {
+    lines.push(`Minimal plan (explicit opt-out): ${pending.minimal_plan_description}`);
+  }
+  lines.push(
+    'Show the artifact paths and hashes above plus a 3-5 line summary of each; print full contents only if the user asks.',
+    'Ask for explicit approval of this exact plan.',
+    'Only after the user has approved, run:',
+    `  ssf workflow approve ${dir} --proposal-hash ${pending.proposal_sha256} --artifacts-hash ${pending.artifacts_hash} --token ${pending.token} --approval-quote "<the user's exact words>"`,
+    'Then rerun (the recorded approval is reused; add --reason only to record a specific decision):',
+    `  ssf workflow start ${dir} --path planned [--reason "<the user's decision>"]`,
+  );
+  const message = lines.join('\n');
+  if (json) {
+    console.log(JSON.stringify({
+      ok: false,
+      state: state.state,
+      approval_required: true,
+      approval_status: approval.status,
+      proposal_sha256: pending.proposal_sha256,
+      artifacts_hash: pending.artifacts_hash,
+      capabilities: pending.capabilities ?? [],
+      artifacts,
+      minimal_plan: pending.minimal_plan === true,
+      minimal_plan_description: pending.minimal_plan_description ?? null,
+      approval_token: pending.token,
+      pending_approval: join('.superpowers', 'sdd', 'approval-pending.json'),
+      message,
+    }));
+  } else {
+    console.error(message);
+  }
+  process.exitCode = 1;
 }
 
 function gitLine(dir, args) {
@@ -175,8 +261,6 @@ function start(dir, values) {
     } else recordDirectRequest(dir, scope, values.verification ?? 'bounded');
     state.workflow = 'quick'; state.workflow_variant = 'direct';
   } else {
-    if (!values.confirm) throw new Error('Record the existing approval of this concrete plan with --confirm --reason; do not ask again if already approved');
-    const reason = safeText(values.reason, '--reason');
     for (const file of ['proposal.md', 'tasks.md']) {
       if (!existsSync(join(dir, file)) || !readFileSync(join(dir, file), 'utf8').trim()) throw new Error(`${file} is required for planned execution`);
     }
@@ -187,9 +271,27 @@ function start(dir, values) {
     if (mode === 'sdd' && values.mode !== 'sdd' && !existing) throw new Error('Delegation requires explicit selection');
     if (state.workflow_variant === 'planned' && !existing) throw new Error('Authoritative execution plan is missing; recover it instead of discarding approval and review history');
     if (existing && existing.schema_version !== 2) throw new Error('Legacy plan must be revised with its existing commands');
+    const approval = inspectApproval(dir);
     const validation = existing ? validatePlan(dir, existing) : null;
-    if (validation?.valid && mode === existing.mode) return print({ ok: true, state: state.state, plan: existing }, values.json);
+    if (validation?.valid && mode === existing.mode) {
+      if (approval.status === 'valid') {
+        return print({ ok: true, state: state.state, plan: existing }, values.json);
+      }
+      // A change that entered executing before approval receipts existed stays
+      // idempotent. A stale or tampered receipt must never reuse this shortcut:
+      // execution resync refreshes the plan hash, not the user's approval.
+      if (approval.status === 'missing' && ['executing', 'debugging'].includes(state.state)) {
+        return print({ ok: true, state: state.state, plan: existing }, values.json);
+      }
+    }
     if (validation?.failures.some(failure => !/artifacts hash mismatch|contract hash mismatch/.test(failure))) throw new Error('Plan evidence is invalid; recover it instead of resetting review history');
+    if (approval.status !== 'valid') {
+      const pending = ensurePendingApproval(dir, { minimalPlan: values['minimal-plan'] });
+      return refusePlannedStart(dir, state, approval, pending, values.json);
+    }
+    const reason = values.reason === undefined
+      ? approval.receipt.approval_quote
+      : safeText(values.reason, '--reason');
     state.workflow = 'full'; state.workflow_variant = 'planned';
     // Construct before mutating state. The persisted plan holds the one approval
     // and derives the serial task list directly from tasks.md.
@@ -363,7 +465,7 @@ function persistWorkflowSelection(changeDir, state, record) {
 }
 
 function show(changeDir, state, json) {
-  if (state.workflow_variant === 'planned') return print({ path: 'planned', state: state.state, mode: readPlan(changeDir)?.mode, outcome: state.completion_outcome }, json);
+  if (state.workflow_variant === 'planned') return showPlanned(changeDir, state, json);
   const receipt = readWorkflowSelection(changeDir);
   if (receipt.valid && receipt.record?.schema_version === 3) return print({ path: 'direct', state: state.state, scope: receipt.record.selection.scope_confirmation, outcome: state.completion_outcome }, json);
   if (!receipt.exists) {
@@ -402,6 +504,38 @@ function show(changeDir, state, json) {
     return print({ status: 'selection-pending', workflow: state.workflow ?? 'auto', record }, json);
   }
   return print({ status: record.status, workflow: state.workflow ?? 'auto', record }, json);
+}
+
+function showPlanned(changeDir, state, json) {
+  const approval = describeApproval(changeDir);
+  const value = {
+    path: 'planned',
+    state: state.state,
+    mode: readPlan(changeDir)?.mode,
+    outcome: state.completion_outcome,
+    approval,
+  };
+  if (json) return print(value, true);
+  const lines = [
+    'Path: planned',
+    `State: ${state.state}`,
+    `Mode: ${value.mode ?? 'unrecorded'}`,
+    `Approval: ${approval.status}`,
+    `Proposal sha256: ${approval.proposal_sha256}`,
+    `Artifacts sha256: ${approval.artifacts_hash}`,
+  ];
+  if (approval.minimal_plan) lines.push(`Minimal plan: ${approval.minimal_plan_description}`);
+  if (approval.capabilities.length) lines.push(`Affected capabilities: ${approval.capabilities.join(', ')}`);
+  if (approval.artifacts.length) {
+    lines.push('Artifacts:');
+    for (const artifact of approval.artifacts) {
+      lines.push(`  ${artifact.path}  ${artifact.sha256 ?? '(missing)'}`);
+    }
+  }
+  if (approval.approval_quote) lines.push(`Approval quote: ${approval.approval_quote}`);
+  if (approval.approved_at) lines.push(`Approved at: ${approval.approved_at}`);
+  if (approval.failures.length) lines.push(`Approval failures: ${approval.failures.join('; ')}`);
+  console.log(lines.join('\n'));
 }
 
 function factsFrom(values) {
@@ -539,10 +673,10 @@ function fail(message, exitCode) {
 }
 
 function printHelp() {
-  console.log('New tasks: ssf workflow start <dir> --path direct --scope <request> | --path planned --confirm --reason <approval> [--mode sdd]\nComplete: ssf workflow complete <dir> --verification-command <command> | --accept-risk --confirm --reason <decision>\nThe following commands are legacy compatibility:');
+  console.log('New tasks: ssf workflow start <dir> --path direct --scope <request> | --path planned [--minimal-plan <description>] [--confirm] [--reason <decision>] [--mode sdd]\nApprove planned: ssf workflow approve <dir> --proposal-hash <sha256> [--artifacts-hash <sha256>] --token <token> --approval-quote "<user words>"\nComplete: ssf workflow complete <dir> --verification-command <command> | --accept-risk --confirm --reason <decision>\nThe following commands are legacy compatibility:');
   console.log(`Usage:
   ssf workflow recommend <change-dir> [--task-count <n>] [--file-count <n>] [--config-doc-only yes|no|unknown] [--schema-api-change yes|no|unknown] [--new-module yes|no|unknown] [--behavioral-constraint-change yes|no] [--cross-module-change yes|no] [--uncertainty low|high|unknown] [--request-kind standard|incident] [--affected-path <path>] [--production-behavior yes|no|unknown] [--public-boundary yes|no|unknown] [--installer yes|no|unknown] [--state-machine yes|no|unknown] [--external-side-effect yes|no|unknown] [--data-permission-config-semantics yes|no|unknown] [--expected-behavior-clear yes|no|unknown] [--verification-reproducible yes|no|unknown] [--impact-paths-complete yes|no|unknown] [--json]
-  ssf workflow select <change-dir> --mode full|hotfix|tweak|quick|lightweight --confirm --reason <text> [--scope-confirmation <text>] [--acknowledge-recommendation] [--verification tdd|new-test|bounded] [--json]
+  ssf workflow approve <change-dir> --proposal-hash <sha256> [--artifacts-hash <sha256>] --token <token> --approval-quote <user words> [--json]\n  ssf workflow select <change-dir> --mode full|hotfix|tweak|quick|lightweight --confirm --reason <text> [--scope-confirmation <text>] [--acknowledge-recommendation] [--verification tdd|new-test|bounded] [--json]
   ssf workflow accept <change-dir> --source direct-request [--verification tdd|new-test|bounded] [--json]
   ssf workflow evidence <change-dir> --focused-review <summary> --verification-command <command> --verification-result pass [--json]
   ssf workflow escalate <change-dir> --reason <discovered-risk> [--json]

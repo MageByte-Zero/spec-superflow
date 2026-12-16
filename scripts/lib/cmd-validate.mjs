@@ -4,6 +4,7 @@ import { join, basename, dirname, resolve } from 'node:path';
 import { loadConfig } from './config-loader.mjs';
 import { validateSpecPathLayout, relativeSpecPath } from './spec-paths.mjs';
 import { applyDeltaToBaselineDetailed } from './spec-publication.mjs';
+import { inspectTemplateConformance } from './template-conformance.mjs';
 
 async function getValidator() {
   const mod = await import('../../dist/index.js');
@@ -124,6 +125,19 @@ export async function run(args) {
     };
     printReport(file, report);
     if (!report.valid) hasErrors = true;
+  }
+
+  // Planning artifacts must follow their bundled templates.
+  const templateIssues = inspectTemplateConformance(changeDir).issues;
+  for (const file of ['proposal.md', 'design.md', 'tasks.md']) {
+    const issues = templateIssues.filter(issue => issue.path === file);
+    if (!issues.length) continue;
+    printReport(`${file} (template)`, {
+      valid: false,
+      issues: issues.map(issue => ({ level: 'ERROR', path: file, message: issue.message })),
+      summary: { errors: issues.length, warnings: 0, info: 0 },
+    });
+    hasErrors = true;
   }
 
   console.log('');
