@@ -292,16 +292,23 @@ test('a valid approval enters executing without a second confirmation', t => {
   assert.equal(readPlan(f.dir).rationale, 'User approved this plan');
 });
 
-test('an executing new-format plan missing its receipt is not treated as a legacy snapshot at completion', t => {
+test('an executing plan missing its receipt requires re-registration and reapproval', t => {
   const f = setup(t);
   assert.notEqual(f.request().status, 0);
   assert.equal(f.approve().status, 0);
   assert.equal(f.start().status, 0);
   fs.rmSync(f.approvalPath);
-  const retry = f.cli('workflow', 'start', f.dir, '--path', 'planned', '--json');
-  assert.equal(retry.status, 0, retry.stderr);
+
   const completed = f.cli('workflow', 'complete', f.dir, '--verification-command', 'node -e "process.exit(0)"', '--json');
   assert.notEqual(completed.status, 0);
   assert.match(completed.stderr, /approval is missing/i);
+  assert.equal(readState(f.dir).state, 'executing');
+
+  const retry = f.cli('workflow', 'start', f.dir, '--path', 'planned', '--json');
+  assert.notEqual(retry.status, 0);
+  const output = JSON.parse(retry.stdout);
+  assert.equal(output.approval_required, true);
+  assert.equal(output.approval_status, 'missing');
+  assert.equal(fs.existsSync(f.pendingPath), true);
   assert.equal(readState(f.dir).state, 'executing');
 });

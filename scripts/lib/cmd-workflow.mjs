@@ -4,7 +4,7 @@ import { resolve, relative, isAbsolute, sep } from 'node:path';
 import { parseTasks } from './task-parser.mjs';
 import { createPlan, readPlan, validatePlan, writePlan, writePlanRevision, describeReviews } from './execution-plan.mjs';
 import { readIsolationContext, resolveIsolationChange } from './isolation-context.mjs';
-import { computeArtifactsHash, computeContractHash, isLegacyArtifactsSnapshot } from './hash.mjs';
+import { computeArtifactsHash, computeContractHash } from './hash.mjs';
 import { runGuard } from '../guard/guard.mjs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -273,16 +273,8 @@ function start(dir, values) {
     if (existing && existing.schema_version !== 2) throw new Error('Legacy plan must be revised with its existing commands');
     const approval = inspectApproval(dir);
     const validation = existing ? validatePlan(dir, existing) : null;
-    if (validation?.valid && mode === existing.mode) {
-      if (approval.status === 'valid') {
-        return print({ ok: true, state: state.state, plan: existing }, values.json);
-      }
-      // A change that entered executing before approval receipts existed stays
-      // idempotent. A stale or tampered receipt must never reuse this shortcut:
-      // execution resync refreshes the plan hash, not the user's approval.
-      if (approval.status === 'missing' && ['executing', 'debugging'].includes(state.state)) {
-        return print({ ok: true, state: state.state, plan: existing }, values.json);
-      }
+    if (validation?.valid && mode === existing.mode && approval.status === 'valid') {
+      return print({ ok: true, state: state.state, plan: existing }, values.json);
     }
     if (validation?.failures.some(failure => !/artifacts hash mismatch|contract hash mismatch/.test(failure))) throw new Error('Plan evidence is invalid; recover it instead of resetting review history');
     if (approval.status !== 'valid') {
@@ -324,13 +316,9 @@ function start(dir, values) {
   return print({ ok: true, state: 'executing', path: values.path, mode: readPlan(dir)?.mode ?? 'inline' }, values.json);
 }
 
-function assertPlannedCompletionApproval(dir, plan) {
+function assertPlannedCompletionApproval(dir) {
   const approval = inspectApproval(dir);
   if (approval.status === 'valid') return;
-  // Unchanged pre-upgrade plans carry the legacy content-only digest and the
-  // approval recorded by the old start command. Keep them executable without
-  // rewriting their plan, state or review history.
-  if (approval.status === 'missing' && isLegacyArtifactsSnapshot(dir, plan?.artifacts_hash)) return;
   const detail = approval.status === 'stale'
     ? `approval is stale: the recorded approval no longer covers the current planning artifacts (${approval.failures.join('; ')})`
     : approval.status === 'invalid'
@@ -348,7 +336,7 @@ function complete(dir, values) {
   if (state.workflow_variant === 'planned') {
     const plan = readPlan(dir), validation = validatePlan(dir, plan);
     if (!validation.valid) throw new Error(validation.failures.join('; '));
-    assertPlannedCompletionApproval(dir, plan);
+    assertPlannedCompletionApproval(dir);
     const invalidEvidence = describeReviews(dir, plan).flatMap(review => review.blockers);
     if (invalidEvidence.length) throw new Error(invalidEvidence.join('; '));
   } else {

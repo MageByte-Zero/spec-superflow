@@ -57,48 +57,6 @@ export function computeArtifactsHash(changeDir) {
   return hasContent ? `sha256:${hash.digest('hex')}` : null;
 }
 
-// Legacy digest recorded by pre-approval-gate plans: content concatenation
-// without relative paths, byte lengths or file boundaries. Checked only to
-// recognize an unchanged pre-upgrade snapshot; it never authorizes new work.
-export function computeLegacyArtifactsHash(changeDir) {
-  const hash = crypto.createHash('sha256');
-  let hasContent = false;
-
-  const proposal = path.join(changeDir, 'proposal.md');
-  if (fs.existsSync(proposal)) {
-    hash.update(fs.readFileSync(proposal, 'utf-8'));
-    hasContent = true;
-  }
-
-  for (const f of findCanonicalSpecFiles(changeDir)) {
-    hash.update(fs.readFileSync(f, 'utf-8'));
-    hasContent = true;
-  }
-
-  const design = path.join(changeDir, 'design.md');
-  if (fs.existsSync(design)) {
-    hash.update(fs.readFileSync(design, 'utf-8'));
-    hasContent = true;
-  }
-
-  const tasks = path.join(changeDir, 'tasks.md');
-  if (fs.existsSync(tasks)) {
-    hash.update(normalizeTaskCheckboxes(fs.readFileSync(tasks, 'utf-8')));
-    hasContent = true;
-  }
-
-  return hasContent ? `sha256:${hash.digest('hex')}` : null;
-}
-
-// True only for an unchanged pre-upgrade snapshot: the stored digest equals
-// the legacy content-only digest for the current files and is not the current
-// path-bound digest. A changed legacy plan fails both checks.
-export function isLegacyArtifactsSnapshot(changeDir, storedHash) {
-  if (typeof storedHash !== 'string') return false;
-  if (storedHash === computeArtifactsHash(changeDir)) return false;
-  return storedHash === computeLegacyArtifactsHash(changeDir);
-}
-
 // Task completion is execution progress, not planning scope. Normalize only
 // complete Markdown task lines; headings, prose, malformed lines, and task
 // text continue to participate in stale-plan detection unchanged.

@@ -40,7 +40,7 @@ v2 removes the intake questionnaire and handwritten `execution-contract.md` for 
 | Separate debugging state | Ordinary diagnosis stays in `executing` |
 | Several caches can veto a plan | The approved schema v2 execution plan is the only decision record |
 
-Existing changes keep their original state, approval records, and review results. They are not silently migrated or reset. Unchanged schema v2 plans recorded before upgrade stay executable through their legacy content-only digest and keep their original approval and review history; editing their planning artifacts still requires fresh approval.
+Existing changes keep their files, execution progress, and review history, and are not silently migrated or reset; however, old approvals are invalid under the path-bound digest, and resuming an old task requires re-registration and fresh approval under the current flow.
 
 ## Quick start
 
