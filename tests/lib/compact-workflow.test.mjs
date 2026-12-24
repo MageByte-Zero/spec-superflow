@@ -8,6 +8,22 @@ import { readState, writeState } from '../../scripts/lib/state-loader.mjs';
 import { readPlan, validatePlan, recordReview, describeReviews } from '../../scripts/lib/execution-plan.mjs';
 import { createRecoverySummary } from '../../scripts/lib/change-recovery.mjs';
 
+const LEGACY_FIXTURE = join(process.cwd(), 'tests', 'fixtures', 'legacy-planned-v2');
+
+function installLegacyPlan(f) {
+  fs.writeFileSync(join(f.dir, 'proposal.md'), fs.readFileSync(join(LEGACY_FIXTURE, 'proposal.md'), 'utf8'));
+  fs.writeFileSync(join(f.dir, 'tasks.md'), fs.readFileSync(join(LEGACY_FIXTURE, 'tasks.md'), 'utf8'));
+  fs.mkdirSync(join(f.dir, '.superpowers', 'sdd'), { recursive: true });
+  fs.writeFileSync(
+    join(f.dir, '.superpowers', 'sdd', 'execution-plan.json'),
+    fs.readFileSync(join(LEGACY_FIXTURE, 'execution-plan.json'), 'utf8'),
+  );
+  const state = fs.readFileSync(join(LEGACY_FIXTURE, 'state.yaml'), 'utf8')
+    .replace(/^review_base:.*$/m, `review_base: ${f.base}`)
+    .replace(/^target_branch:.*$/m, 'target_branch: feature');
+  fs.writeFileSync(join(f.dir, '.spec-superflow.yaml'), state);
+}
+
 function setup(t) {
   const root = fs.mkdtempSync(join(tmpdir(), 'ssf-compact-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -104,6 +120,102 @@ test('scope changes require reapproval; same-input retry never resets failed rev
   assert.notEqual(f.cli('workflow', 'start', f.dir, '--path', 'planned').status, 0);
   assert.equal(f.start().status, 0);
   assert.equal(readPlan(f.dir).revision, plan.revision + 1);
+});
+
+test('scope change plus resync still blocks completion until the plan is reapproved', t => {
+  const f = setup(t); assert.equal(f.start().status, 0);
+  const firstPlan = readPlan(f.dir);
+  fs.appendFileSync(join(f.dir, 'proposal.md'), '\nNew requested behavior\n');
+  const resync = f.cli('execution', 'resync', f.dir, '--confirm', '--reason', 'nonsemantic correction', '--json');
+  assert.equal(resync.status, 0, resync.stderr);
+  assert.equal(JSON.parse(f.cli('workflow', 'show', f.dir, '--json').stdout).approval.status, 'stale');
+
+  const head = f.commit('implementation');
+  fs.writeFileSync(join(f.dir, 'tasks.md'), fs.readFileSync(join(f.dir, 'tasks.md'), 'utf8')
+    .replace('- [ ] **1.1 Add behavior**', '- [x] **1.1 Add behavior**'));
+  const report = join(f.dir, '.superpowers/sdd/reviews/final.md');
+  fs.mkdirSync(join(f.dir, '.superpowers/sdd/reviews'), { recursive: true });
+  fs.writeFileSync(report, 'Reviewed');
+  recordReview(f.dir, 'final', { status: 'pass', base: f.base, head, report });
+
+  // Do not rerun start after resync: completion itself must refuse stale approval.
+  const verify = () => f.cli('workflow', 'complete', f.dir, '--verification-command', 'node -e "process.exit(0)"', '--json');
+  const blocked = verify();
+  assert.notEqual(blocked.status, 0);
+  assert.match(blocked.stderr, /approval is stale/i);
+  assert.equal(readState(f.dir).state, 'executing');
+  assert.equal(readState(f.dir).completion_outcome, null);
+  assert.equal(readState(f.dir).test_result, null);
+  const accepted = f.cli('workflow', 'complete', f.dir, '--accept-risk', '--confirm', '--reason', 'Known issue');
+  assert.notEqual(accepted.status, 0);
+  assert.match(accepted.stderr, /approval is stale/i);
+  assert.equal(readState(f.dir).state, 'executing');
+  assert.equal(readState(f.dir).completion_outcome, null);
+
+  assert.equal(f.start().status, 0);
+  assert.equal(JSON.parse(f.cli('workflow', 'show', f.dir, '--json').stdout).approval.status, 'valid');
+  const completed = verify();
+  assert.equal(completed.status, 0, completed.stderr);
+  assert.equal(JSON.parse(completed.stdout).outcome, 'verified');
+  assert.equal(readState(f.dir).completion_outcome, 'verified');
+  assert.equal(readPlan(f.dir).revision, firstPlan.revision);
+});
+
+test('upgrade keeps unchanged pre-upgrade plans executable with their approval and review history', t => {
+  const f = setup(t);
+  installLegacyPlan(f);
+  const planPath = join(f.dir, '.superpowers/sdd/execution-plan.json');
+  const statePath = join(f.dir, '.spec-superflow.yaml');
+  const planBefore = fs.readFileSync(planPath, 'utf8');
+  const stateBefore = fs.readFileSync(statePath, 'utf8');
+  assert.equal(JSON.parse(planBefore).artifacts_hash, 'sha256:3238d63eaf641fdca1866b42f48df582961e945159dbd029cf8c4b4b9aa91fa3');
+
+  const notStale = f.cli('execution', 'resync', f.dir, '--confirm', '--reason', 'nonsemantic correction', '--json');
+  assert.notEqual(notStale.status, 0);
+  assert.match(notStale.stderr, /not stale/i);
+
+  const head = f.commit('implementation');
+  const report = join(f.dir, '.superpowers/sdd/reviews/final.md');
+  fs.mkdirSync(join(f.dir, '.superpowers/sdd/reviews'), { recursive: true });
+  fs.writeFileSync(report, 'Reviewed before upgrade');
+  recordReview(f.dir, 'final', { status: 'pass', base: f.base, head, report });
+  assert.equal(describeReviews(f.dir)[0].receipt.status, 'pass');
+
+  const started = f.cli('workflow', 'start', f.dir, '--path', 'planned', '--confirm', '--reason', 'approved', '--json');
+  assert.equal(started.status, 0, started.stderr);
+  assert.equal(readState(f.dir).state, 'executing');
+  assert.equal(readState(f.dir).review_base, f.base);
+  assert.equal(fs.readFileSync(planPath, 'utf8'), planBefore, 'legacy plan must not be rewritten');
+  assert.equal(fs.readFileSync(statePath, 'utf8'), stateBefore, 'legacy state must not be rewritten');
+  assert.equal(fs.existsSync(join(f.dir, '.superpowers/sdd/approval.json')), false);
+  assert.equal(fs.existsSync(join(f.dir, '.superpowers/sdd/approval-pending.json')), false);
+  assert.equal(describeReviews(f.dir)[0].receipt.status, 'pass');
+
+  fs.writeFileSync(join(f.dir, 'tasks.md'), fs.readFileSync(join(f.dir, 'tasks.md'), 'utf8')
+    .replace('- [ ] **1.1 Add behavior**', '- [x] **1.1 Add behavior**'));
+  const completed = f.cli('workflow', 'complete', f.dir, '--verification-command', 'node -e "process.exit(0)"', '--json');
+  assert.equal(completed.status, 0, completed.stderr);
+  assert.equal(JSON.parse(completed.stdout).outcome, 'verified');
+  assert.equal(readState(f.dir).completion_outcome, 'verified');
+  assert.equal(fs.readFileSync(planPath, 'utf8'), planBefore);
+});
+
+test('a scope change to a pre-upgrade plan still requires fresh approval before completion', t => {
+  const f = setup(t);
+  installLegacyPlan(f);
+  fs.appendFileSync(join(f.dir, 'proposal.md'), '\nNew requested behavior\n');
+  const started = f.cli('workflow', 'start', f.dir, '--path', 'planned', '--minimal-plan', 'legacy plan scope change', '--json');
+  assert.notEqual(started.status, 0);
+  assert.equal(JSON.parse(started.stdout).approval_required, true);
+  assert.equal(readState(f.dir).state, 'executing');
+  assert.equal(fs.existsSync(join(f.dir, '.superpowers/sdd/approval-pending.json')), true);
+
+  const resync = f.cli('execution', 'resync', f.dir, '--confirm', '--reason', 'nonsemantic correction', '--json');
+  assert.equal(resync.status, 0, resync.stderr);
+  const completed = f.cli('workflow', 'complete', f.dir, '--verification-command', 'node -e "process.exit(0)"', '--json');
+  assert.notEqual(completed.status, 0);
+  assert.match(completed.stderr, /approval is missing/i);
+  assert.equal(readState(f.dir).completion_outcome, null);
 });
 
 

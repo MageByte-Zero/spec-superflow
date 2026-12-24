@@ -1,0 +1,22 @@
+{
+  "mode": "inline",
+  "source": "approved-plan",
+  "rationale": "approved",
+  "waves": [
+    {
+      "id": "implementation",
+      "strategy": "serial",
+      "tasks": [
+        "1.1"
+      ],
+      "depends_on": []
+    }
+  ],
+  "artifacts_hash": "sha256:3238d63eaf641fdca1866b42f48df582961e945159dbd029cf8c4b4b9aa91fa3",
+  "contract_hash": null,
+  "workflow": "full",
+  "revision": 1,
+  "schema_version": 2,
+  "review_policy": "final",
+  "hash": "sha256:debbe258580f380a591ac9709350461ecd5b894367a8b88472b6f52dd334f088"
+}

@@ -2,7 +2,7 @@
 // Tests for scripts/lib/hash.mjs
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdtempSync, writeFileSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import crypto from 'node:crypto';
@@ -157,6 +157,25 @@ describe('hash: computeContractHash()', () => {
   it('returns null when execution-contract.md does not exist', () => {
     const hash = hashMod.computeContractHash(tempDir);
     assert.equal(hash, null);
+  });
+
+  it('recognizes only an unchanged legacy digest from the fb5d4d5 fixture', async () => {
+    const legacyFixture = join(process.cwd(), 'tests', 'fixtures', 'legacy-planned-v2');
+    const legacyHash = hashMod.computeLegacyArtifactsHash(legacyFixture);
+    assert.equal(legacyHash, 'sha256:3238d63eaf641fdca1866b42f48df582961e945159dbd029cf8c4b4b9aa91fa3');
+    assert.notEqual(hashMod.computeArtifactsHash(legacyFixture), legacyHash);
+    assert.equal(hashMod.isLegacyArtifactsSnapshot(legacyFixture, legacyHash), true);
+    assert.equal(hashMod.isLegacyArtifactsSnapshot(legacyFixture, hashMod.computeArtifactsHash(legacyFixture)), false);
+    assert.equal(hashMod.isLegacyArtifactsSnapshot(legacyFixture, `sha256:${'0'.repeat(64)}`), false);
+
+    const copy = mkdtempSync(join(tmpdir(), 'ssf-legacy-hash-'));
+    try {
+      cpSync(legacyFixture, copy, { recursive: true });
+      appendFileSync(join(copy, 'proposal.md'), '\nNew requested behavior\n');
+      assert.equal(hashMod.isLegacyArtifactsSnapshot(copy, legacyHash), false);
+    } finally {
+      rmSync(copy, { recursive: true, force: true });
+    }
   });
 
   it('computes hash of execution-contract.md', () => {

@@ -4,7 +4,7 @@ import { resolve, relative, isAbsolute, sep } from 'node:path';
 import { parseTasks } from './task-parser.mjs';
 import { createPlan, readPlan, validatePlan, writePlan, writePlanRevision, describeReviews } from './execution-plan.mjs';
 import { readIsolationContext, resolveIsolationChange } from './isolation-context.mjs';
-import { computeArtifactsHash, computeContractHash } from './hash.mjs';
+import { computeArtifactsHash, computeContractHash, isLegacyArtifactsSnapshot } from './hash.mjs';
 import { runGuard } from '../guard/guard.mjs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -324,6 +324,21 @@ function start(dir, values) {
   return print({ ok: true, state: 'executing', path: values.path, mode: readPlan(dir)?.mode ?? 'inline' }, values.json);
 }
 
+function assertPlannedCompletionApproval(dir, plan) {
+  const approval = inspectApproval(dir);
+  if (approval.status === 'valid') return;
+  // Unchanged pre-upgrade plans carry the legacy content-only digest and the
+  // approval recorded by the old start command. Keep them executable without
+  // rewriting their plan, state or review history.
+  if (approval.status === 'missing' && isLegacyArtifactsSnapshot(dir, plan?.artifacts_hash)) return;
+  const detail = approval.status === 'stale'
+    ? `approval is stale: the recorded approval no longer covers the current planning artifacts (${approval.failures.join('; ')})`
+    : approval.status === 'invalid'
+      ? `approval is invalid: ${approval.failures.join('; ')}`
+      : 'approval is missing: the current planning artifacts have no recorded user approval';
+  throw new Error(`Planned completion requires approval of the current planning artifacts (${detail}). Reapprove before completing: run ssf workflow start ${dir} --path planned (add --minimal-plan "<description>" for a docs/config/tooling-only change), then ssf workflow approve with the printed proposal hash, artifacts hash and token.`);
+}
+
 function complete(dir, values) {
   const root = checkChangePath(dir);
   const state = readState(dir);
@@ -333,6 +348,7 @@ function complete(dir, values) {
   if (state.workflow_variant === 'planned') {
     const plan = readPlan(dir), validation = validatePlan(dir, plan);
     if (!validation.valid) throw new Error(validation.failures.join('; '));
+    assertPlannedCompletionApproval(dir, plan);
     const invalidEvidence = describeReviews(dir, plan).flatMap(review => review.blockers);
     if (invalidEvidence.length) throw new Error(invalidEvidence.join('; '));
   } else {

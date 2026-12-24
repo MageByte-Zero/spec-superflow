@@ -38,7 +38,7 @@ v2 删除新任务的模式问卷和手写 `execution-contract.md`，一份执�
 | 调试切换独立状态 | 普通诊断留在 `executing` |
 | 多处缓存可阻塞计划 | 已批准的 schema v2 执行计划是唯一判断依据 |
 
-已有变更继续按原来的状态、审批记录和审查结果恢复，不会被自动迁移或重置。默认 Skill 只保留 v2 流程；识别到旧版收据或执行计划时，才按需读取[旧流程恢复规则](docs/legacy-workflow.md)。
+已有变更继续按原来的状态、审批记录和审查结果恢复，不会被自动迁移或重置。升级前记录且规划产物未改动的旧格式 schema v2 执行计划按旧摘要继续可执行并保留原批准与审查记录；一旦改动仍需重新批准。默认 Skill 只保留 v2 流程；识别到旧版收据或执行计划时，才按需读取[旧流程恢复规则](docs/legacy-workflow.md)。
 
 ## 快速开始
 
@@ -91,7 +91,7 @@ ssf workflow complete changes/add-session-refresh \
 
 纯文档、配置或工具改动没有行为变化时，可用 `--minimal-plan "<一句话改动描述>"` 豁免 design/spec；描述会写入待批准单和回执并展示给用户，不会静默豁免。
 
-批准后修改 `proposal.md`、`tasks.md`、specs 或 design 会使回执失效，必须重新展示变更后的路径、哈希与要点并重新批准。
+批准后修改 `proposal.md`、`tasks.md`、specs 或 design 会使回执失效，必须重新展示变更后的路径、哈希与要点并重新批准。批准过期、无效或缺失时，`workflow complete`（`verified` 与 `--accept-risk` 都适用）会在重新批准前拒绝收尾，变更保持 executing。
 
 `planned` 默认生成 `inline + final` 执行计划。只有明确需要委派时才增加 `--mode sdd`；只有确实需要独立目录时才运行 `ssf isolate <dir> --worktree`。
 
@@ -145,7 +145,7 @@ Legacy:  按已有状态恢复；必要时才进入 contract-builder
 
 ## 完成任务、处理失败与恢复
 
-`workflow complete` 会执行一次最终验证。planned 路径还会检查任务、最终审查和已有 delta spec 的同步状态。失败保持在执行阶段，修复后重试；不会把失败写成通过。
+`workflow complete` 会执行一次最终验证。planned 路径还会检查任务、最终审查、已有 delta spec 的同步状态以及覆盖当前规划产物的有效批准；过期、无效或缺失批准会在重新批准前同时阻止 verified 与 accepted-risk 收尾。失败保持在执行阶段，修复后重试；不会把失败写成通过。
 
 这里的“完成”不是让 AI 写一句“已经修好”，而是保存可以核对的结果：执行了什么验证命令、退出码是多少、审查覆盖了哪段 Git 变更，以及检查是否通过。验证通过后状态记为 `verified`；只有用户明确同意带着已知问题交付时，才记为 `accepted-risk`。验证失败、Git 审查范围为空或记录损坏，都不能算完成。
 

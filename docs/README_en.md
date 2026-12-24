@@ -40,7 +40,7 @@ v2 removes the intake questionnaire and handwritten `execution-contract.md` for 
 | Separate debugging state | Ordinary diagnosis stays in `executing` |
 | Several caches can veto a plan | The approved schema v2 execution plan is the only decision record |
 
-Existing changes keep their original state, approval records, and review results. They are not silently migrated or reset.
+Existing changes keep their original state, approval records, and review results. They are not silently migrated or reset. Unchanged schema v2 plans recorded before upgrade stay executable through their legacy content-only digest and keep their original approval and review history; editing their planning artifacts still requires fresh approval.
 
 ## Quick start
 
@@ -93,7 +93,7 @@ ssf workflow complete changes/add-session-refresh \
 
 A docs, config or tooling-only change without behavior changes may use `--minimal-plan "<one-line description>"`; the description is recorded in the pending request and receipt and shown to the user, never silently applied.
 
-Editing `proposal.md`, `tasks.md`, specs or design after approval invalidates the receipt; show the changed paths, hashes and summary, then approve again.
+Editing `proposal.md`, `tasks.md`, specs or design after approval invalidates the receipt; show the changed paths, hashes and summary, then approve again. When the approval is stale, invalid or missing, `workflow complete` refuses both verified and accepted-risk delivery and keeps the change in executing until the current plan is reapproved.
 
 Planned work defaults to an `inline + final` execution plan. Add `--mode sdd` only when delegation is wanted. Run `ssf isolate <dir> --worktree` only when the change needs a separate checkout.
 
@@ -119,7 +119,7 @@ Implementation is serial in the current session by default, followed by a review
 
 ## Completion and recovery
 
-`workflow complete` runs final verification once. Planned work also requires completed tasks, a current final review, and synchronization of any delta specs. A failure remains in execution for repair and never becomes a forged pass.
+`workflow complete` runs final verification once. Planned work also requires completed tasks, a current final review, synchronization of any delta specs, and a recorded approval covering the current planning artifacts; stale, invalid or missing approvals block both verified and accepted-risk completion until reapproved. A failure remains in execution for repair and never becomes a forged pass.
 
 “Completion” means saving results that a person can check: the verification command, its exit code, the Git range covered by review, and whether each check passed. A successful verification records `verified`. Only an explicit human decision to ship with a known issue records `accepted-risk`. A failed check, empty review range, or damaged record cannot count as completion.
 

@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, basename, join, relative, resolve, sep } from 'node:path';
-import { computeArtifactsHash, computeContractHash } from './hash.mjs';
+import { computeArtifactsHash, computeContractHash, isLegacyArtifactsSnapshot } from './hash.mjs';
 import { hashReceipt } from './execution-recommendation.mjs';
 import { getOverlayPaths, getPlanScopedPaths } from './sdd-overlay.mjs';
 import { readState } from './state-loader.mjs';
@@ -102,7 +102,8 @@ export function validatePlan(changeDir, plan) {
   if (plan?.schema_version !== 2 && state.execution_mode !== plan?.mode) {
     failures.push('execution plan mode does not match state');
   }
-  if (plan?.artifacts_hash !== computeArtifactsHash(changeDir)) {
+  if (plan?.artifacts_hash !== computeArtifactsHash(changeDir)
+    && !isLegacyArtifactsSnapshot(changeDir, plan?.artifacts_hash)) {
     failures.push('execution plan is stale: artifacts hash mismatch');
   }
   if (plan?.contract_hash !== computeContractHash(changeDir)) {
@@ -331,7 +332,8 @@ export function resyncPlan(changeDir, { reason } = {}) {
   const invalid = validatePlan(changeDir, plan).failures.filter(failure => !failure.includes('artifacts hash mismatch'));
   if (invalid.length) throw new Error(`Cannot resync invalid plan: ${invalid.join('; ')}`);
   const currentArtifactsHash = computeArtifactsHash(changeDir);
-  if (plan.artifacts_hash === currentArtifactsHash) {
+  if (plan.artifacts_hash === currentArtifactsHash
+    || isLegacyArtifactsSnapshot(changeDir, plan.artifacts_hash)) {
     throw new Error('Execution plan is not stale: no need to resync until its artifacts hash differs from the current snapshot');
   }
 
