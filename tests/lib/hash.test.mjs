@@ -2,7 +2,7 @@
 // Tests for scripts/lib/hash.mjs
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFileSync, cpSync, mkdtempSync, writeFileSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import crypto from 'node:crypto';
@@ -159,22 +159,25 @@ describe('hash: computeContractHash()', () => {
     assert.equal(hash, null);
   });
 
-  it('recognizes only an unchanged legacy digest from the fb5d4d5 fixture', async () => {
-    const legacyFixture = join(process.cwd(), 'tests', 'fixtures', 'legacy-planned-v2');
-    const legacyHash = hashMod.computeLegacyArtifactsHash(legacyFixture);
-    assert.equal(legacyHash, 'sha256:3238d63eaf641fdca1866b42f48df582961e945159dbd029cf8c4b4b9aa91fa3');
-    assert.notEqual(hashMod.computeArtifactsHash(legacyFixture), legacyHash);
-    assert.equal(hashMod.isLegacyArtifactsSnapshot(legacyFixture, legacyHash), true);
-    assert.equal(hashMod.isLegacyArtifactsSnapshot(legacyFixture, hashMod.computeArtifactsHash(legacyFixture)), false);
-    assert.equal(hashMod.isLegacyArtifactsSnapshot(legacyFixture, `sha256:${'0'.repeat(64)}`), false);
-
-    const copy = mkdtempSync(join(tmpdir(), 'ssf-legacy-hash-'));
+  it('recognizes only an unchanged legacy digest from the fb5d4d5 fixture', () => {
+    const source = join(process.cwd(), 'tests', 'fixtures', 'legacy-planned-v2');
+    const dir = mkdtempSync(join(tmpdir(), 'ssf-legacy-hash-'));
     try {
-      cpSync(legacyFixture, copy, { recursive: true });
-      appendFileSync(join(copy, 'proposal.md'), '\nNew requested behavior\n');
-      assert.equal(hashMod.isLegacyArtifactsSnapshot(copy, legacyHash), false);
+      cpSync(source, dir, { recursive: true });
+      for (const name of ['proposal.md', 'tasks.md', 'execution-plan.json', 'state.yaml']) {
+        const file = join(dir, name);
+        writeFileSync(file, readFileSync(file, 'utf8').replace(/\r\n/g, '\n'));
+      }
+      const legacyHash = hashMod.computeLegacyArtifactsHash(dir);
+      assert.equal(legacyHash, 'sha256:3238d63eaf641fdca1866b42f48df582961e945159dbd029cf8c4b4b9aa91fa3');
+      assert.notEqual(hashMod.computeArtifactsHash(dir), legacyHash);
+      assert.equal(hashMod.isLegacyArtifactsSnapshot(dir, legacyHash), true);
+      assert.equal(hashMod.isLegacyArtifactsSnapshot(dir, hashMod.computeArtifactsHash(dir)), false);
+      assert.equal(hashMod.isLegacyArtifactsSnapshot(dir, `sha256:${'0'.repeat(64)}`), false);
+      appendFileSync(join(dir, 'proposal.md'), '\nNew requested behavior\n');
+      assert.equal(hashMod.isLegacyArtifactsSnapshot(dir, legacyHash), false);
     } finally {
-      rmSync(copy, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 

@@ -10,15 +10,21 @@ import { createRecoverySummary } from '../../scripts/lib/change-recovery.mjs';
 
 const LEGACY_FIXTURE = join(process.cwd(), 'tests', 'fixtures', 'legacy-planned-v2');
 
+function readLegacyFixture(name) {
+  // The captured fb5d4d5 digest is over LF bytes; Windows checkouts may turn
+  // fixture text into CRLF, so normalize before replaying it.
+  return fs.readFileSync(join(LEGACY_FIXTURE, name), 'utf8').replace(/\r\n/g, '\n');
+}
+
 function installLegacyPlan(f) {
-  fs.writeFileSync(join(f.dir, 'proposal.md'), fs.readFileSync(join(LEGACY_FIXTURE, 'proposal.md'), 'utf8'));
-  fs.writeFileSync(join(f.dir, 'tasks.md'), fs.readFileSync(join(LEGACY_FIXTURE, 'tasks.md'), 'utf8'));
+  fs.writeFileSync(join(f.dir, 'proposal.md'), readLegacyFixture('proposal.md'));
+  fs.writeFileSync(join(f.dir, 'tasks.md'), readLegacyFixture('tasks.md'));
   fs.mkdirSync(join(f.dir, '.superpowers', 'sdd'), { recursive: true });
   fs.writeFileSync(
     join(f.dir, '.superpowers', 'sdd', 'execution-plan.json'),
-    fs.readFileSync(join(LEGACY_FIXTURE, 'execution-plan.json'), 'utf8'),
+    readLegacyFixture('execution-plan.json'),
   );
-  const state = fs.readFileSync(join(LEGACY_FIXTURE, 'state.yaml'), 'utf8')
+  const state = readLegacyFixture('state.yaml')
     .replace(/^review_base:.*$/m, `review_base: ${f.base}`)
     .replace(/^target_branch:.*$/m, 'target_branch: feature');
   fs.writeFileSync(join(f.dir, '.spec-superflow.yaml'), state);
