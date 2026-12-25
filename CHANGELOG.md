@@ -6,6 +6,10 @@ The format loosely follows Keep a Changelog.
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep the adjudication ledger readable after an authorized final review so users can inspect the result and authorize another review if it fails (#148).
+
 ## [2.1.0] - 2026-10-26
 
 ### Changed
