@@ -1836,18 +1836,23 @@ describe('adjudicated final review keeps the complete review base', () => {
     assert.equal(second.failure_count, 4);
     assert.equal(second.previous_head, authorizedHead);
 
-    // 台账 MUST 拒绝真正的篡改：被裁决消费的回执 head 早于裁决时的 head。
     const ledgerPath = join(
       getPlanScopedPaths(changeDir, plan).adjudications,
       `${Buffer.from('final').toString('base64url')}.json`,
     );
-    const ledger = JSON.parse(readFileSync(ledgerPath, 'utf8'));
     const original = readFileSync(ledgerPath, 'utf8');
-    const consumed = ledger.adjudications.find(entry => entry.status === 'consumed');
-    consumed.review.head = gitRefs.base;
-    writeFileSync(ledgerPath, `${JSON.stringify(ledger, null, 2)}\n`);
-    assert.throws(() => describeReviews(changeDir, plan),
-      /adjudication evidence|continuous from the adjudicated head|non-empty/i);
+    for (const [patch, expected] of [
+      [{ base: failedHead }, /consumed final review must retain the complete review base/],
+      [{ head: failedHead }, /consumed final review must cover a new head/],
+      // Keep the full range non-empty while moving the head behind the adjudicated commit.
+      [{ head: gitRefs.head }, /Review receipt base must be an ancestor of head/],
+    ]) {
+      const ledger = JSON.parse(original);
+      const consumed = ledger.adjudications.find(entry => entry.status === 'consumed');
+      Object.assign(consumed.review, patch);
+      writeFileSync(ledgerPath, JSON.stringify(ledger));
+      assert.throws(() => describeReviews(changeDir, plan), expected);
+    }
     writeFileSync(ledgerPath, original);
     assert.doesNotThrow(() => describeReviews(changeDir, plan));
   });
