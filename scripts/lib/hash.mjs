@@ -6,8 +6,23 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { findCanonicalSpecFiles } from './spec-paths.mjs';
 
+function toPosix(value) {
+  return value.split(path.sep).join('/');
+}
+
+// Bind each artifact's relative path, byte length and content boundary into the
+// same digest. Content-only concatenation lets an unchanged spec keep its old
+// approval after moving to another capability directory, and lets two files
+// collide by shifting bytes across their boundary.
+function updateArtifact(hash, relativePath, content) {
+  hash.update(Buffer.from(`path:${relativePath}\n`, 'utf8'));
+  hash.update(Buffer.from(`size:${content.length}\n`, 'utf8'));
+  hash.update(content);
+  hash.update(Buffer.from('\n', 'utf8'));
+}
+
 // Compute a joint SHA256 hash of all 4 planning artifacts.
-// Input: proposal.md + specs/*/spec.md (sorted) + design.md + tasks.md
+// Input: proposal.md + specs/*/spec.md (sorted by relative path) + design.md + tasks.md
 export function computeArtifactsHash(changeDir) {
   const hash = crypto.createHash('sha256');
   let hasContent = false;
@@ -15,27 +30,27 @@ export function computeArtifactsHash(changeDir) {
   // proposal.md
   const proposal = path.join(changeDir, 'proposal.md');
   if (fs.existsSync(proposal)) {
-    hash.update(fs.readFileSync(proposal, 'utf-8'));
+    updateArtifact(hash, 'proposal.md', fs.readFileSync(proposal));
     hasContent = true;
   }
 
   // specs/*/spec.md (sorted for deterministic output)
   for (const f of findCanonicalSpecFiles(changeDir)) {
-    hash.update(fs.readFileSync(f, 'utf-8'));
+    updateArtifact(hash, toPosix(path.relative(changeDir, f)), fs.readFileSync(f));
     hasContent = true;
   }
 
   // design.md
   const design = path.join(changeDir, 'design.md');
   if (fs.existsSync(design)) {
-    hash.update(fs.readFileSync(design, 'utf-8'));
+    updateArtifact(hash, 'design.md', fs.readFileSync(design));
     hasContent = true;
   }
 
   // tasks.md
   const tasks = path.join(changeDir, 'tasks.md');
   if (fs.existsSync(tasks)) {
-    hash.update(normalizeTaskCheckboxes(fs.readFileSync(tasks, 'utf-8')));
+    updateArtifact(hash, 'tasks.md', Buffer.from(normalizeTaskCheckboxes(fs.readFileSync(tasks, 'utf-8')), 'utf8'));
     hasContent = true;
   }
 

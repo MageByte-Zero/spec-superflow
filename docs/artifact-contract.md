@@ -1,6 +1,6 @@
 # Artifact Contract
 
-新任务走紧凑流程：draft（尚未批准的 proposal/tasks）→ executing → closing，abandoned 为取消。直接请求从 executing 开始。普通调试和验证是执行活动，不单独扭转状态。`workflow start` 记录一次具体计划批准并生成计划；`workflow complete` 验证交付。planned 的权威执行记录是 schema_version 2 plan，派生状态摘要不构成门禁；不要求 execution-contract、推荐凭据或 DP-0..DP-4。用户可明确选择 accepted-risk 结束，不能伪造测试通过，且不自动物理集成。
+新任务走紧凑流程：draft（尚未批准的 proposal/design/specs/tasks）→ executing → closing，abandoned 为取消。直接请求从 executing 开始。普通调试和验证是执行活动，不单独扭转状态。`workflow start --path planned` 先登记待批准单（缺 design 或任一声明能力的 delta spec 时拒绝；纯文档/配置改动用 `--minimal-plan "<描述>"` 显式豁免）；`workflow approve` 记录绑定当前规划产物 hash 与用户原话的批准后，`workflow start --path planned` 直接复用该批准并生成计划；路径、文件边界或内容任一变化都会使批准失效，重新展示并批准即可；`workflow complete` 验证交付。planned 的权威执行记录是 schema_version 2 plan，派生状态摘要不构成门禁；不要求 execution-contract、推荐凭据或 DP-0..DP-4。用户可明确选择 accepted-risk 结束，不能伪造测试通过，且不自动物理集成。
 
 **下文保留旧八状态和 DP 协议，仅供既有 legacy 任务恢复。不要为新任务重走这些步骤。**
 
@@ -13,7 +13,7 @@
 4. `tasks.md`
 5. `execution-contract.md`
 
-The first four are planning artifacts. The fifth is the execution handshake.
+The first four are planning artifacts. The fifth is the execution handshake. The joint artifacts hash binds each planning file's relative path, byte length and content boundary, so moving a spec directory or shifting bytes between files invalidates an approval even when the text is unchanged.
 
 ## Artifact Roles
 
@@ -46,6 +46,7 @@ A no-op means an already synchronized, semantically equivalent delta operation: 
 
 Defines:
 
+- the affected capabilities declared under `## 受影响能力（Affected Capabilities）`; each declared capability needs a matching non-empty delta spec
 - architecture and component boundaries
 - interface and dependency decisions
 - trade-offs and risk areas

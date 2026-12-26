@@ -33,14 +33,14 @@ v2 removes the intake questionnaire and handwritten `execution-contract.md` for 
 | Previous default | v2 default |
 |---|---|
 | Five workflow modes | `direct` or `planned` |
-| Four planning documents plus a contract | `proposal.md` + `tasks.md`; specs/design only when needed |
+| Four planning documents plus a contract | proposal/design/tasks plus one delta spec per declared capability; no handwritten contract |
 | Approval at several phases | One approval of the concrete plan |
 | SDD/subagents and task reviews | Current-session execution and one final review |
 | Automatic worktree | Feature branch in the current checkout; worktree by request |
 | Separate debugging state | Ordinary diagnosis stays in `executing` |
 | Several caches can veto a plan | The approved schema v2 execution plan is the only decision record |
 
-Existing changes keep their original state, approval records, and review results. They are not silently migrated or reset.
+Existing changes keep their files, execution progress, and review history, and are not silently migrated or reset; however, old approvals are invalid under the path-bound digest, and resuming an old task requires re-registration and fresh approval under the current flow.
 
 ## Quick start
 
@@ -62,25 +62,38 @@ ssf workflow complete changes/fix-login-timeout \
   --verification-command "npm test"
 ```
 
-When scope needs agreement, create two short files:
+When scope needs agreement, create the complete planning set:
 
 ```text
 changes/add-session-refresh/
-├── proposal.md   # outcome, boundaries, acceptance, risks
-└── tasks.md      # ordered checkbox tasks and the check result for each task
+├── proposal.md               # outcome, boundaries, acceptance, risks
+├── design.md                 # decisions and the affected-capability list
+├── specs/add-session/spec.md # one delta spec per capability declared in design
+└── tasks.md                  # ordered checkbox tasks and the check result for each task
 ```
 
-After the user approves that concrete plan:
+Register the plan, then show each artifact's path, per-file SHA-256, the combined hash and a 3-5 line summary to the user; do not paste full contents unless the user asks. Only after explicit approval record the receipt and start:
 
 ```bash
+ssf workflow start changes/add-session-refresh --path planned
+# Prints per-file hashes, the artifacts hash and token; approve only after the user has seen every artifact path and summary (full text on request)
+ssf workflow approve changes/add-session-refresh \
+  --proposal-hash "<proposal sha256>" \
+  --artifacts-hash "<artifacts sha256>" \
+  --token "<pending token>" \
+  --approval-quote "<the user's exact words>"
+
 ssf workflow start changes/add-session-refresh \
-  --path planned \
-  --confirm \
-  --reason "The user approved proposal.md and tasks.md"
+  --path planned
+# An approval covering the current artifacts is reused; add --reason only to record a specific decision
 
 ssf workflow complete changes/add-session-refresh \
   --verification-command "npm test"
 ```
+
+A docs, config or tooling-only change without behavior changes may use `--minimal-plan "<one-line description>"`; the description is recorded in the pending request and receipt and shown to the user, never silently applied.
+
+Editing `proposal.md`, `tasks.md`, specs or design after approval invalidates the receipt; show the changed paths, hashes and summary, then approve again. When the approval is stale, invalid or missing, `workflow complete` refuses both verified and accepted-risk delivery and keeps the change in executing until the current plan is reapproved.
 
 Planned work defaults to an `inline + final` execution plan. Add `--mode sdd` only when delegation is wanted. Run `ssf isolate <dir> --worktree` only when the change needs a separate checkout.
 
@@ -97,15 +110,16 @@ If the scope grows, add `proposal.md` and `tasks.md`, then upgrade to planned wi
 Planned fits cross-module changes, public interfaces, data semantics, installers, state machines, or any work that needs scope agreement first.
 
 - `proposal.md`: outcome, non-goals, acceptance criteria, and major risks.
+- `design.md`: decisions plus the `## Affected Capabilities` list.
+- `specs/<capability>/spec.md`: one non-empty delta spec per capability declared in design, matching the list one-to-one.
 - `tasks.md`: uniquely numbered checkbox tasks with completion criteria and check results.
-- `specs/`: add when behavioral constraints or the published baseline changes.
-- `design.md`: add only when a real technical trade-off needs a decision.
+- Missing `design.md` or a declared capability's spec blocks approval; a docs/config/tooling-only change must record `--minimal-plan "<description>"` instead.
 
 Implementation is serial in the current session by default, followed by a review of the complete Git range. Failed reviews use stable issue IDs. Only three unresolved failures for the same issue require human adjudication; unrelated findings do not share a retry budget.
 
 ## Completion and recovery
 
-`workflow complete` runs final verification once. Planned work also requires completed tasks, a current final review, and synchronization of any delta specs. A failure remains in execution for repair and never becomes a forged pass.
+`workflow complete` runs final verification once. Planned work also requires completed tasks, a current final review, synchronization of any delta specs, and a recorded approval covering the current planning artifacts; stale, invalid or missing approvals block both verified and accepted-risk completion until reapproved. A failure remains in execution for repair and never becomes a forged pass.
 
 “Completion” means saving results that a person can check: the verification command, its exit code, the Git range covered by review, and whether each check passed. A successful verification records `verified`. Only an explicit human decision to ship with a known issue records `accepted-risk`. A failed check, empty review range, or damaged record cannot count as completion.
 

@@ -8,6 +8,7 @@ import { readState, writeState } from '../../scripts/lib/state-loader.mjs';
 import { readPlan, validatePlan, recordReview, describeReviews } from '../../scripts/lib/execution-plan.mjs';
 import { createRecoverySummary } from '../../scripts/lib/change-recovery.mjs';
 
+
 function setup(t) {
   const root = fs.mkdtempSync(join(tmpdir(), 'ssf-compact-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -16,10 +17,21 @@ function setup(t) {
   fs.writeFileSync(join(root, '.gitignore'), 'changes/\n'); git('add', '.'); git('commit', '-qm', 'base');
   const base = git('rev-parse', 'HEAD'); git('switch', '-c', 'feature');
   const dir = join(root, 'changes/demo'); fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(join(dir, 'proposal.md'), '# Need\nDeliver a working addition, within the requested scope.\n');
-  fs.writeFileSync(join(dir, 'tasks.md'), '- [ ] 1 Add behavior; prove using tests\n');
+  fs.writeFileSync(join(dir, 'proposal.md'), '# 变更提案\n\n## 背景（Why）\n\nCompact workflow fixture.\n\n## 变更内容（What Changes）\n\n- Deliver a working addition.\n\n## 范围（Scope）\n\n### 范围内（In Scope）\n\n- Requested scope.\n\n### 范围外（Out of Scope）\n\n- Unrelated work.\n\n## 影响与验证\n\n- Verification: tests.\n');
+  fs.writeFileSync(join(dir, 'tasks.md'), '# 实现任务\n\n## 交付与证明\n\n| 批次 | 交付结果 | 依赖 | 证明 |\n|---|---|---|---|\n| 1 | Behavior added | 无 | tests |\n\n## 任务\n\n- [ ] **1.1 Add behavior**：prove using tests\n');
   const cli = (...args) => spawnSync(process.execPath, ['scripts/spec-superflow.mjs', ...args], { encoding: 'utf8' });
-  const start = (...args) => cli('workflow', 'start', dir, '--path', 'planned', '--confirm', '--reason', 'User approved this plan', ...args);
+  const pendingPath = join(dir, '.superpowers', 'sdd', 'approval-pending.json');
+  const approve = () => {
+    const pending = JSON.parse(fs.readFileSync(pendingPath, 'utf8'));
+    return cli('workflow', 'approve', dir, '--proposal-hash', pending.proposal_sha256,
+      '--token', pending.token, '--approval-quote', 'User approved this plan');
+  };
+  const start = (...args) => {
+    // Register the plan and record the user's approval before entering executing.
+    cli('workflow', 'start', dir, '--path', 'planned', '--minimal-plan', 'compact workflow regression fixture');
+    if (fs.existsSync(pendingPath)) approve();
+    return cli('workflow', 'start', dir, '--path', 'planned', '--confirm', '--reason', 'User approved this plan', ...args);
+  };
   const commit = body => { fs.writeFileSync(join(root, 'code.txt'), body); git('add', 'code.txt'); git('commit', '-qm', body); return git('rev-parse', 'HEAD'); };
   return { root, dir, git, base, cli, start, commit };
 }
@@ -77,7 +89,7 @@ test('planned completion requires current tasks, review and passing verification
   const head = f.commit('implementation');
   const verify = () => f.cli('workflow', 'complete', f.dir, '--verification-command', 'node -e "process.exit(0)"');
   assert.notEqual(verify().status, 0);
-  fs.writeFileSync(join(f.dir, 'tasks.md'), '- [x] 1 Add behavior; prove using tests\n');
+  fs.writeFileSync(join(f.dir, 'tasks.md'), '# 实现任务\n\n## 交付与证明\n\n| 批次 | 交付结果 | 依赖 | 证明 |\n|---|---|---|---|\n| 1 | Behavior added | 无 | tests |\n\n## 任务\n\n- [x] **1.1 Add behavior**：prove using tests\n');
   assert.notEqual(verify().status, 0);
   const report = join(f.dir, '.superpowers/sdd/reviews/final.md'); fs.writeFileSync(report, 'Scope and implementation reviewed.');
   recordReview(f.dir, 'final', { status: 'pass', base: f.base, head, report });
@@ -95,6 +107,84 @@ test('scope changes require reapproval; same-input retry never resets failed rev
   assert.equal(readPlan(f.dir).revision, plan.revision + 1);
 });
 
+test('scope change plus resync still blocks completion until the plan is reapproved', t => {
+  const f = setup(t); assert.equal(f.start().status, 0);
+  const firstPlan = readPlan(f.dir);
+  fs.appendFileSync(join(f.dir, 'proposal.md'), '\nNew requested behavior\n');
+  const resync = f.cli('execution', 'resync', f.dir, '--confirm', '--reason', 'nonsemantic correction', '--json');
+  assert.equal(resync.status, 0, resync.stderr);
+  assert.equal(JSON.parse(f.cli('workflow', 'show', f.dir, '--json').stdout).approval.status, 'stale');
+
+  const head = f.commit('implementation');
+  fs.writeFileSync(join(f.dir, 'tasks.md'), fs.readFileSync(join(f.dir, 'tasks.md'), 'utf8')
+    .replace('- [ ] **1.1 Add behavior**', '- [x] **1.1 Add behavior**'));
+  const report = join(f.dir, '.superpowers/sdd/reviews/final.md');
+  fs.mkdirSync(join(f.dir, '.superpowers/sdd/reviews'), { recursive: true });
+  fs.writeFileSync(report, 'Reviewed');
+  recordReview(f.dir, 'final', { status: 'pass', base: f.base, head, report });
+
+  // Do not rerun start after resync: completion itself must refuse stale approval.
+  const verify = () => f.cli('workflow', 'complete', f.dir, '--verification-command', 'node -e "process.exit(0)"', '--json');
+  const blocked = verify();
+  assert.notEqual(blocked.status, 0);
+  assert.match(blocked.stderr, /approval is stale/i);
+  assert.equal(readState(f.dir).state, 'executing');
+  assert.equal(readState(f.dir).completion_outcome, null);
+  assert.equal(readState(f.dir).test_result, null);
+  const accepted = f.cli('workflow', 'complete', f.dir, '--accept-risk', '--confirm', '--reason', 'Known issue');
+  assert.notEqual(accepted.status, 0);
+  assert.match(accepted.stderr, /approval is stale/i);
+  assert.equal(readState(f.dir).state, 'executing');
+  assert.equal(readState(f.dir).completion_outcome, null);
+
+  assert.equal(f.start().status, 0);
+  assert.equal(JSON.parse(f.cli('workflow', 'show', f.dir, '--json').stdout).approval.status, 'valid');
+  const completed = verify();
+  assert.equal(completed.status, 0, completed.stderr);
+  assert.equal(JSON.parse(completed.stdout).outcome, 'verified');
+  assert.equal(readState(f.dir).completion_outcome, 'verified');
+  assert.equal(readPlan(f.dir).revision, firstPlan.revision);
+});
+
+test('losing a receipt requires re-registration, reapproval and recovery before delivery', t => {
+  const f = setup(t);
+  assert.equal(f.start().status, 0);
+  const approvalPath = join(f.dir, '.superpowers/sdd/approval.json');
+  const pendingPath = join(f.dir, '.superpowers/sdd/approval-pending.json');
+  fs.rmSync(approvalPath);
+
+  const blocked = f.cli('workflow', 'complete', f.dir, '--verification-command', 'node -e "process.exit(0)"', '--json');
+  assert.notEqual(blocked.status, 0);
+  assert.match(blocked.stderr, /approval is missing/i);
+
+  const retry = f.cli('workflow', 'start', f.dir, '--path', 'planned', '--minimal-plan', 'compact workflow regression fixture', '--json');
+  assert.notEqual(retry.status, 0);
+  const retryOutput = JSON.parse(retry.stdout);
+  assert.equal(retryOutput.approval_required, true);
+  assert.equal(retryOutput.approval_status, 'missing');
+  assert.equal(fs.existsSync(pendingPath), true);
+
+  const pending = JSON.parse(fs.readFileSync(pendingPath, 'utf8'));
+  const approved = f.cli('workflow', 'approve', f.dir, '--proposal-hash', pending.proposal_sha256,
+    '--token', pending.token, '--approval-quote', 'User approved this plan again');
+  assert.equal(approved.status, 0, approved.stderr);
+  const resumed = f.cli('workflow', 'start', f.dir, '--path', 'planned', '--json');
+  assert.equal(resumed.status, 0, resumed.stderr);
+  assert.equal(readState(f.dir).state, 'executing');
+
+  const head = f.commit('implementation');
+  fs.writeFileSync(join(f.dir, 'tasks.md'), fs.readFileSync(join(f.dir, 'tasks.md'), 'utf8')
+    .replace('- [ ] **1.1 Add behavior**', '- [x] **1.1 Add behavior**'));
+  const report = join(f.dir, '.superpowers/sdd/reviews/final.md');
+  fs.mkdirSync(join(f.dir, '.superpowers/sdd/reviews'), { recursive: true });
+  fs.writeFileSync(report, 'Reviewed after reapproval.');
+  recordReview(f.dir, 'final', { status: 'pass', base: f.base, head, report });
+
+  const completed = f.cli('workflow', 'complete', f.dir, '--verification-command', 'node -e "process.exit(0)"', '--json');
+  assert.equal(completed.status, 0, completed.stderr);
+  assert.equal(JSON.parse(completed.stdout).outcome, 'verified');
+  assert.equal(readState(f.dir).completion_outcome, 'verified');
+});
 
 test('repair budget counts the same issue, not unrelated findings', t => {
   const f = setup(t); assert.equal(f.start().status, 0);
@@ -117,7 +207,7 @@ test('repair budget counts the same issue, not unrelated findings', t => {
 test('planned verification cannot certify dirty implementation outside the reviewed snapshot', t => {
   const f = setup(t); assert.equal(f.start().status, 0);
   const head = f.commit('implementation');
-  fs.writeFileSync(join(f.dir, 'tasks.md'), '- [x] 1 Add behavior; prove using tests\n');
+  fs.writeFileSync(join(f.dir, 'tasks.md'), '# 实现任务\n\n## 交付与证明\n\n| 批次 | 交付结果 | 依赖 | 证明 |\n|---|---|---|---|\n| 1 | Behavior added | 无 | tests |\n\n## 任务\n\n- [x] **1.1 Add behavior**：prove using tests\n');
   const report = join(f.dir, '.superpowers/sdd/reviews/final.md'); fs.writeFileSync(report, 'Reviewed');
   recordReview(f.dir, 'final', { status: 'pass', base: f.base, head, report });
   const script = join(f.dir, 'mutate.cjs'); fs.writeFileSync(script, "require('fs').appendFileSync('code.txt', 'unreviewed');");
