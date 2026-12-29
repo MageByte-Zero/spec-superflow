@@ -124,6 +124,13 @@ Use this checklist before publishing a new version of `spec-superflow`.
 
 - If the remote marketplace version lags, submit and track the 同步 PR; wait for maintainers to merge and the generator to finish, then rerun the delivery verification and clean-Codex installation check.
 
+## npm trusted publishing
+
+- npm trusts GitHub Actions for `MageByte-Zero/spec-superflow` and the workflow filename `ci.yml`. Keep the repository and filename in sync with [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/). The GitHub-hosted release job uses Node 24 and `id-token: write`. No npm secret is needed.
+- After changing this configuration run `gh workflow run ci.yml --ref main`. Confirm **Verify npm trusted publishing** passes and **Release** is skipped. The disposable version is used only for a dry run. Check the npm CLI verbose message if a CLI upgrade changes its wording.
+- Only push a release tag after authorization. The tag must match `v` plus the package version. If GitHub Release already exists and npm rejected the upload, confirm the version is still missing and no submission is processing before retrying the failed job. Never move a published tag.
+- After npm accepts an upload, wait until `npm view spec-superflow@latest version` matches. Install from the public registry in a clean project and run `ssf doctor` and `npm audit signatures`.
+
 ## Publishing Checks
 
 - Release preparation does not authorize `git tag`, `npm publish`, GitHub Release creation, marketplace publication, issue closure, or external issue comments. Perform those only after the maintainer explicitly authorizes publication.
