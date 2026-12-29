@@ -111,7 +111,7 @@ describe('cmd-install-workbuddy', () => {
     assert.ok(existsSync(guardPath));
     const guard = readFileSync(guardPath, 'utf-8');
     assert.match(guard, /opt-in/i);
-    assert.match(guard, /\.spec-superflow\.yaml/);
+    assert.match(guard, /\.ssf\.json/);
     assert.doesNotMatch(guard, /所有工作必须/);
 
     // Plugin manifest deployed.
@@ -337,9 +337,10 @@ describe('cmd-install-workbuddy', () => {
     }));
 
     const result = await installWorkBuddy({ pluginRoot, homeDir, marketplaceName: 'cb_teams_marketplace' });
-    assert.equal(result.skillNames.length, 9);
+    assert.equal(result.skillNames.length, 6);
+    assert.ok(!existsSync(join(result.targetPluginDir, 'docs')));
     assert.deepEqual(result.commandNames, ['ssf:resume', 'ssf:save', 'ssf:switch']);
-    for (const runtimeDir of ['scripts', 'docs', 'templates', 'dist', 'hooks']) {
+    for (const runtimeDir of ['scripts', 'templates', 'dist', 'hooks']) {
       assert.ok(existsSync(join(result.targetPluginDir, runtimeDir)), `${runtimeDir}/ should be installed`);
     }
     assert.ok(existsSync(join(result.targetRules, 'phase-guard.md')));
@@ -362,7 +363,7 @@ describe('cmd-install-workbuddy', () => {
     process.chdir(tempDir);
     try {
       const plan = planInstall({ homeDir: join(tempDir, 'home') });
-      assert.equal(plan.skillNames.length, 9);
+      assert.equal(plan.skillNames.length, 6);
       assert.equal(plan.skillsDir, join(plan.pluginRoot, 'skills'));
       assert.ok(existsSync(plan.skillsDir));
       assert.notEqual(plan.skillsDir, join(tempDir, 'skills'));

@@ -12,13 +12,13 @@
 // Deploy layout:
 //   ~/.codebuddy/
 //   ├── spec-superflow/              ← pluginRoot (runtime deps; ${CLAUDE_PLUGIN_ROOT} target)
-//   │   ├── scripts/  docs/  templates/  dist/  hooks/
+//   │   ├── scripts/  templates/  dist/  hooks/
 //   │   │   └── session-start
 //   │   ├── commands/ssf/{resume,save,switch}.md
 //   │   └── package.json
 //   ├── skills/                      ← deployed skills (paths rewritten; other skills preserved)
 //   │   ├── workflow-start/
-//   │   └── ... (9 skills)
+//   │   └── ... (6 skills)
 //   ├── commands/ssf/                ← canonical recovery command adapters
 //   │   ├── resume.md                (npx→node <pluginRoot>/scripts/spec-superflow.mjs rewritten)
 //   │   ├── save.md                  (allowed-tools: Bash(node:*))
@@ -49,7 +49,7 @@ const defaultPluginRoot = resolve(__dirname, '..', '..'); // repo root when run 
 const PLUGIN_NAME = 'spec-superflow';
 const GITHUB_REPO = 'MageByte-Zero/spec-superflow';
 const GITHUB_API_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
-const RUNTIME_DIRS = ['scripts', 'docs', 'templates', 'dist', 'hooks'];
+const RUNTIME_DIRS = ['scripts', 'templates', 'dist', 'hooks'];
 const CANONICAL_COMMAND_NAMES = ['ssf:resume', 'ssf:save', 'ssf:switch'];
 const CANONICAL_COMMAND_FILES = ['resume.md', 'save.md', 'switch.md'];
 
@@ -419,7 +419,7 @@ async function installCodeBuddy({ pluginRoot, configDir, noPath = false, applyPa
   }
   ensureDir(targetPluginDir);
 
-  // 1. Copy runtime dependencies (scripts/docs/templates/dist/hooks).
+  // 1. Copy runtime dependencies (scripts/templates/dist/hooks).
   logger.log('📋 Copying runtime dependencies...');
   for (const dir of RUNTIME_DIRS) {
     const src = join(installPlan.pluginRoot, dir);

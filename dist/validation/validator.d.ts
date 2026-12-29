@@ -16,6 +16,7 @@ export declare class Validator {
     detectSyncConflicts(deltaSpecs: Array<{
         changeName: string;
         content: string;
+        capability?: string;
     }>): ConflictReport;
     isValid(report: ValidationReport): boolean;
 }

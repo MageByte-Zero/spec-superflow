@@ -10,7 +10,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const CLI = join(ROOT, 'scripts', 'spec-superflow.mjs');
 const run = (args, cwd) => spawnSync(process.execPath, args, { cwd, encoding: 'utf8' });
 
-test('CatPaw import folder retains the matching CLI and all nine skills after relocation', t => {
+test('CatPaw import folder retains the matching CLI and all six skills after relocation', t => {
   const temp = mkdtempSync(join(tmpdir(), 'ssf-catpaw-'));
   t.after(() => rmSync(temp, { recursive: true, force: true }));
   const output = join(temp, 'spec-superflow');
@@ -19,10 +19,12 @@ test('CatPaw import folder retains the matching CLI and all nine skills after re
   assert.match(readFileSync(join(output, 'SKILL.md'), 'utf8'), /^---\r?\nname: spec-superflow\r?\n/);
   const version = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
   assert.equal(JSON.parse(readFileSync(join(output, 'package.json'), 'utf8')).version, version);
-  assert.equal(readdirSync(join(output, 'skills')).length, 9);
+  assert.deepEqual(readdirSync(join(output, 'skills')).sort(), readdirSync(join(ROOT, 'skills')).sort());
   assert.equal(existsSync(join(output, 'scripts', 'sdd-workspace')), false);
   assert.equal(existsSync(join(output, 'docs', 'reviews')), false);
+  const entry = readFileSync(join(output, 'SKILL.md'), 'utf8');
   for (const skill of readdirSync(join(output, 'skills'))) {
+    assert.ok(entry.includes('skills/' + skill + '/SKILL.md'));
     assert.equal(readFileSync(join(output, 'skills', skill, 'SKILL.md'), 'utf8'),
       readFileSync(join(ROOT, 'skills', skill, 'SKILL.md'), 'utf8'));
   }
@@ -31,17 +33,18 @@ test('CatPaw import folder retains the matching CLI and all nine skills after re
   renameSync(output, imported);
   const runtime = join(imported, 'scripts', 'spec-superflow.mjs');
   assert.equal(run([runtime, '--version'], tmpdir()).stdout.trim(), version);
-  const asset = run([runtime, 'runtime', 'asset', 'read', 'docs/legacy-workflow.md'], tmpdir());
+  const asset = run([runtime, 'runtime', 'asset', 'read', 'templates/architecture.md'], tmpdir());
   assert.equal(asset.status, 0, asset.stderr);
-  assert.equal(asset.stdout, readFileSync(join(ROOT, 'docs', 'legacy-workflow.md'), 'utf8'));
-  const change = join(temp, 'changes', 'demo');
-  mkdirSync(change, { recursive: true });
-  execFileSync('git', ['init', '--quiet', temp]);
-  execFileSync('git', ['-C', temp, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
-    'commit', '--quiet', '--allow-empty', '-m', 'fixture']);
-  const started = run([runtime, 'workflow', 'start', change, '--path', 'direct', '--scope', 'Verify the imported runtime', '--json'], temp);
-  assert.equal(started.status, 0, started.stderr);
-  assert.equal(existsSync(join(change, '.spec-superflow.yaml')), true);
+  assert.equal(asset.stdout, readFileSync(join(ROOT, 'templates', 'architecture.md'), 'utf8'));
+  const v3 = join(temp, 'changes', 'v3-example');
+  assert.equal(run([runtime, 'init', v3, '--tasks'], temp).status, 0);
+  writeFileSync(join(v3, 'tasks.md'), '- [ ] verify');
+  const resumed = run([runtime, 'resume', v3, '--json'], tmpdir());
+  assert.equal(resumed.status, 0, resumed.stderr);
+  assert.deepEqual(JSON.parse(resumed.stdout).tasks.open, ['verify']);
+  assert.equal(run([runtime, 'runtime', 'asset', 'read', 'templates/v3.md'], tmpdir()).stdout,
+    readFileSync(join(ROOT, 'templates', 'v3.md'), 'utf8'));
+  assert.equal(existsSync(join(v3, '.spec-superflow.yaml')), false);
 });
 
 test('CatPaw packaging refuses to overwrite an existing directory', t => {

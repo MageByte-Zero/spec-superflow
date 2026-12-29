@@ -18,13 +18,7 @@ const FIXED_NPM_RUNTIME = /npx --yes --package spec-superflow@\d+\.\d+\.\d+ ssf/
 const BARE_SSF_RUNTIME = /\bssf\s+(?:audit|checkpoint|config|debug|doctor|execution|finish|handoff|inject|isolate|list|resume|runtime|save|state|switch|sync|validate|version|workflow)\b/;
 const RUNTIME_SKILLS = [
   'workflow-start',
-  'need-explorer',
   'spec-writer',
-  'contract-builder',
-  'build-executor',
-  'code-reviewer',
-  'bug-investigator',
-  'release-archivist',
   'spec-merger',
 ];
 
@@ -70,39 +64,29 @@ describe('canonical skill runtime protocol', () => {
     }
   });
 
-  it('uses allowlisted runtime assets for build-executor prompts', () => {
-    const content = skill('build-executor');
-
-    assert.match(content, /runtime asset read skills\/build-executor\/implementer-prompt\.md/);
-    assert.match(content, /runtime asset read skills\/code-reviewer\/code-reviewer-prompt\.md/);
-  });
-
-  it('keeps reviewer prompts on the same bundled runtime', () => {
-    for (const file of [
-      'skills/build-executor/implementer-prompt.md',
-      'skills/build-executor/re-review-prompt.md',
-      'skills/build-executor/task-reviewer-prompt.md',
-      'skills/code-reviewer/code-reviewer-prompt.md',
-    ]) {
-      const content = readFileSync(join(ROOT, file), 'utf8');
-      assert.match(content, new RegExp(`\\b${SOURCE_RUNTIME_COMMAND}\\s+`));
-      assert.ok(content.includes(BUNDLED_RUNTIME_DEFINITION));
-      assert.doesNotMatch(content, BARE_SSF_RUNTIME, `${file} should not resolve an unrelated ssf from PATH`);
-    }
+  it('loads specialist references on demand', () => {
+    assert.match(skill('workflow-start'), /runtime asset read templates\/writing-good-tests\.md/);
+    assert.match(skill('spec-writer'), /runtime asset read templates\/architecture\.md/);
   });
 });
 
 describe('local runtime deployment', () => {
-  it('writes four-mode phase guards through the Cursor and shared installers', async () => {
+  it('preserves unrelated skills and installs opt-in rules for Cursor and shared installers', async () => {
     const cursorTarget = mkdtempSync(join(tmpdir(), 'ssf-cursor-guard-'));
     const sharedTarget = mkdtempSync(join(tmpdir(), 'ssf-shared-guard-'));
     try {
+      const unrelated = [join(cursorTarget, '.cursor', 'skills', 'other'), join(sharedTarget, '.cline', 'skills', 'other')];
+      for (const dir of unrelated) {
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, 'SKILL.md'), 'unrelated');
+      }
       execFileSync(process.execPath, [join(ROOT, 'scripts', 'install-cursor.mjs'), '--local', ROOT], {
         cwd: cursorTarget,
         stdio: 'pipe',
       });
       await installPlatform('cline', { local: ROOT, cwd: sharedTarget });
 
+      for (const dir of unrelated) assert.equal(readFileSync(join(dir, 'SKILL.md'), 'utf8'), 'unrelated');
       const guards = [
         readFileSync(join(cursorTarget, '.cursor', 'rules', 'phase-guard.mdc'), 'utf8'),
         readFileSync(join(sharedTarget, '.clinerules', 'phase-guard.md'), 'utf8'),
@@ -110,8 +94,9 @@ describe('local runtime deployment', () => {
       for (const guard of guards) {
         assert.match(guard, /opt-in/i);
         assert.match(guard, /explicitly requests spec-superflow/);
-        assert.match(guard, /\.spec-superflow\.yaml/);
+        assert.match(guard, /\.ssf\.json/);
         assert.match(guard, /not activation signals/i);
+        assert.match(guard, /specialist directly/i);
         assert.doesNotMatch(guard, /所有工作必须/);
       }
     } finally {
@@ -148,18 +133,26 @@ describe('local runtime deployment', () => {
       });
 
       const content = readFileSync(join(target, '.zcode', 'skills', 'workflow-start', 'SKILL.md'), 'utf8');
-      const command = content.match(/node '([^']+)' runtime asset read docs\/legacy-workflow\.md/);
+      const command = content.match(/node '([^']+)' runtime asset read templates\/v3\.md/);
       assert.ok(command, 'workflow-start should contain a shell-literal local runtime command');
 
       const runtimeScript = command[1];
       assert.equal(runtimeScript, join(realpathSync(join(target, '.zcode', 'spec-superflow')), 'scripts', 'spec-superflow.mjs'));
-      const output = execFileSync(process.execPath, [runtimeScript, 'runtime', 'asset', 'read', 'docs/legacy-workflow.md'], {
+      const output = execFileSync(process.execPath, [runtimeScript, 'runtime', 'asset', 'read', 'templates/architecture.md'], {
         cwd: target,
         encoding: 'utf8',
       });
-      assert.match(output, /Legacy workflow recovery/);
-      assert.match(output, /## spec-writer/);
-      assert.match(output, /debug attempt record/);
+      const template = execFileSync(process.execPath, [runtimeScript, 'runtime', 'asset', 'read', 'templates/v3.md'], {
+        cwd: target, encoding: 'utf8',
+      });
+      assert.equal(template, readFileSync(join(ROOT, 'templates/v3.md'), 'utf8'));
+      assert.equal(output, readFileSync(join(ROOT, 'templates/architecture.md'), 'utf8'));
+      const guide = 'templates/writing-good-tests.md';
+      assert.ok(content.includes('runtime asset read ' + guide));
+      assert.equal(execFileSync(process.execPath, [runtimeScript, 'runtime', 'asset', 'read', guide], {
+        cwd: target, encoding: 'utf8',
+      }), readFileSync(join(ROOT, guide), 'utf8'));
+
     } finally {
       rmSync(target, { recursive: true, force: true });
     }
@@ -172,7 +165,7 @@ describe('platform runtime inventory', () => {
 
     assert.deepEqual(ids, new Set([
       'claude-code', 'cursor', 'codex-cli', 'codex-app', 'copilot-cli', 'gemini-cli',
-      'opencode', 'workbuddy', 'trae', 'cline', 'kiro', 'windsurf', 'qwen',
+      'opencode', 'workbuddy', 'codebuddy', 'qoder', 'trae', 'cline', 'kiro', 'windsurf', 'qwen',
       'amazon-q', 'roocode', 'continue', 'pi',
     ]));
     assert.equal(ZCODE_COMPATIBILITY_PATH.id, 'zcode');
@@ -201,10 +194,7 @@ describe('runtime version synchronization', () => {
       encoding: 'utf8',
     });
 
-    assert.doesNotMatch(output, /skills\/code-reviewer\/SKILL\.md: version string updated/);
-    assert.doesNotMatch(output, /skills\/build-executor\/implementer-prompt\.md: version string updated/);
-    assert.doesNotMatch(output, /skills\/build-executor\/task-reviewer-prompt\.md: version string updated/);
-    assert.doesNotMatch(output, /skills\/code-reviewer\/code-reviewer-prompt\.md: version string updated/);
+    assert.doesNotMatch(output, /skills\/[^\n]+\.md: version string updated/);
     assert.match(output, /README\.md: version string updated/);
     assert.match(output, /INSTALL\.md: version string updated/);
     assert.match(output, /hooks\/session-start: version string updated/);
@@ -230,8 +220,8 @@ describe('runtime version synchronization', () => {
         );
       }
       writeFileSync(join(target, 'README.md'), '当前版本：`v0.10.0`\ncodex plugin marketplace add MageByte-Zero/spec-superflow --ref v0.10.0\n');
-      writeFileSync(join(target, 'INSTALL.md'), '当前发布版本：**v0.10.0**。\ncodex plugin marketplace add MageByte-Zero/spec-superflow --ref v0.10.0\n');
-      writeFileSync(join(target, 'docs', 'README_en.md'), 'Current: `v0.10.0`\n');
+      writeFileSync(join(target, 'INSTALL.md'), '当前源码版本：**v0.10.0**。\ncodex plugin marketplace add MageByte-Zero/spec-superflow --ref v0.10.0\n');
+      writeFileSync(join(target, 'docs', 'README_en.md'), 'Current: `v0.10.0`\ncodex plugin marketplace add MageByte-Zero/spec-superflow --ref v0.10.0\n');
       writeFileSync(join(target, 'hooks', 'session-start'), '# v0.10.0: conditional injection\n');
       writeFileSync(join(target, 'llms.txt'), 'Current version: v0.10.0.\n');
 
@@ -244,8 +234,8 @@ describe('runtime version synchronization', () => {
       assert.equal(lock.version, '1.0.0');
       assert.equal(lock.packages[''].version, '1.0.0');
       assert.equal(readFileSync(join(target, 'README.md'), 'utf8'), '当前版本：`v1.0.0`\ncodex plugin marketplace add MageByte-Zero/spec-superflow --ref v1.0.0\n');
-      assert.equal(readFileSync(join(target, 'INSTALL.md'), 'utf8'), '当前发布版本：**v1.0.0**。\ncodex plugin marketplace add MageByte-Zero/spec-superflow --ref v1.0.0\n');
-      assert.equal(readFileSync(join(target, 'docs', 'README_en.md'), 'utf8'), 'Current: `v1.0.0`\n');
+      assert.equal(readFileSync(join(target, 'INSTALL.md'), 'utf8'), '当前源码版本：**v1.0.0**。\ncodex plugin marketplace add MageByte-Zero/spec-superflow --ref v1.0.0\n');
+      assert.equal(readFileSync(join(target, 'docs', 'README_en.md'), 'utf8'), 'Current: `v1.0.0`\ncodex plugin marketplace add MageByte-Zero/spec-superflow --ref v1.0.0\n');
       assert.equal(readFileSync(join(target, 'hooks', 'session-start'), 'utf8'), '# v1.0.0: conditional injection\n');
       assert.equal(readFileSync(join(target, 'llms.txt'), 'utf8'), 'Current version: v1.0.0.\n');
       for (const name of ['resume', 'switch', 'save']) {

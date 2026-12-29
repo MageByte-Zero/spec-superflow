@@ -1,7 +1,7 @@
 {
   "name": "spec-superflow",
-  "description": "Lean spec workflow with direct or planned execution and evidence-based completion.",
-  "version": "2.1.0",
+  "description": "Opt-in coding skills with recoverable tasks, scoped approvals and evidence-based delivery.",
+  "version": "3.0.0",
   "author": {
     "name": "MageByte",
     "url": "https://github.com/MageByte-Zero"
@@ -14,8 +14,6 @@
     "skills",
     "spec-driven-development",
     "tdd",
-    "sdd",
-    "contract-driven",
     "code-review",
     "debugging",
     "spec-sync",
@@ -24,11 +22,8 @@
   "category": "Productivity",
   "skills": [
     "./skills/bug-investigator",
-    "./skills/build-executor",
     "./skills/code-reviewer",
-    "./skills/contract-builder",
     "./skills/need-explorer",
-    "./skills/release-archivist",
     "./skills/spec-merger",
     "./skills/spec-writer",
     "./skills/workflow-start"

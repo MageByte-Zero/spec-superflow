@@ -7,49 +7,51 @@
 - [Fission-AI/OpenSpec](https://github.com/Fission-AI/OpenSpec) — 规划引擎（Schema 验证、Delta Spec、工件解析）
 - [obra/superpowers](https://github.com/obra/superpowers) — 执行纪律（TDD 铁律、SDD、系统化调试、代码审查）
 
-当前发布版本：**v2.1.0**。
+当前源码版本：**v3.0.0**。
 
 每个安装渠道都把 Skill 与 CLI runtime 作为同一个版本单元部署和升级；Skill 只运行该安装包内的 runtime，不依赖 `PATH` 中其他渠道留下的 `ssf`。
 
 ---
 
-## 默认流程：直接执行或规划后执行
+## 本地使用
 
-新任务只有两个入口，不再先填任务/文件数量问卷或选择五种工作流。
+使用 Node.js 20+。在源码根目录运行 `npm ci`、`npm run build`，再用 `node scripts/spec-superflow.mjs --version` 和 `node scripts/spec-superflow.mjs runtime asset read templates/v3.md` 核对版本和资源。远程安装命令需要对应渠道已发布 v3，使用 `@latest` 前先核对版本。
 
-- **直接执行**：目标和验证方式明确时，`ssf workflow start <dir> --path direct --scope "请求的结果与边界"`。不创建规划包或执行计划。
-- **规划后执行**：一起写 proposal.md（范围、验收、风险）、design.md（技术决策与「受影响能力」清单）、design 声明的每个能力对应的 `specs/<capability>/spec.md`、以及 tasks.md（有序任务、证明）；缺 design 或任一能力的 spec 时拒绝登记。先运行 `ssf workflow start <dir> --path planned` 登记待批准单（输出逐文件 hash、artifacts hash 与 token，未批准时拒绝执行）；把所有规划产物展示给用户，用户明确批准后运行 `ssf workflow approve <dir> --proposal-hash <hash> --artifacts-hash <artifacts hash> --token <token> --approval-quote "<用户原话>"`，再运行 `ssf workflow start <dir> --path planned` 进入 executing；已覆盖当前产物的批准会被直接复用，`--reason` 只在需要记录具体决定时添加。纯文档、配置或工具改动可改用 `--minimal-plan "<一句话描述>"` 显式豁免，描述会进入待批准单与回执。批准后任何规划产物改动都会使回执失效，必须重新展示并重新批准；批准过期、无效或缺失时，`workflow complete`（含 `--accept-risk`）也会在重新批准前阻止收尾。旧审批在新版路径绑定摘要下已失效；旧任务保留文件、执行进度与审查历史，恢复时需按新版流程重新登记并批准。默认 Native + final，不手写契约、不生成模式推荐凭据、不逐阶段确认。
-- **交付**：`ssf workflow complete <dir> --verification-command "npm test"` 执行最终验证一次；planned 还检查当前审查、任务完成、已有 delta specs 同步以及覆盖当前规划产物的有效批准。不要先重复跑同一套全量检查。普通调试留在 executing。
-- **接受风险**：只有用户明确接受已知问题时使用 `workflow complete --accept-risk --confirm --reason "决定与未解决问题"`；保留 fail/未完成任务，结果为 accepted-risk，不自动合并或删除分支。
+## 从旧版升级
 
-默认当前目录特性分支；worktree 和 SDD 分别需要显式选择。相同问题的失败复审用稳定 `--issue <finding-id>`，三次未解决失败才要求裁决，不累计无关问题。流程偏好是建议，证据损坏、错误目录和真实失败不能伪装为通过。
+v3 不读取或迁移旧任务。保留旧目录，需要继续的工作先核实现状，再在新目录记录剩余事项。按原渠道更新完整插件，避免同时启用不同来源的副本。使用过同版本预览包的用户也要核对实际文件。
 
-以下旧路径、DP 和命令说明用于兼容已有任务；新任务使用上面的入口。不会自动迁移或丢弃旧审批和审查记录。
+共享技能目录中先核对来源和本地改动。手工安装的旧版可能留下 `contract-builder`、`build-executor`、`release-archivist`，只移除确认属于旧安装的副本。重启客户端后应看到[六个入口](README.md#skills)。
+
+## 共享目录卸载
+
+仅移除确认由本插件安装的六个技能、对应的 `spec-superflow/` 运行时和规则文件。保留整个共享目录及其他插件的文件。若安装前已有同名文件，应从备份恢复。
 
 ## 平台总览
 
 | 平台 | 安装 | 升级 | 卸载 |
 |------|------|------|------|
 | Claude Code | marketplace | `/plugin update` | `/plugin uninstall` |
-| Cursor | skills 目录 / GitHub 导入 / 一键脚本 | 重新运行脚本 | 删除 `.cursor/skills/` |
+| Cursor | `ssf install-cursor` | 重新运行脚本 | [按来源卸载](#共享目录卸载) |
 | OpenAI Codex CLI | Plugin Directory / marketplace | marketplace refresh + re-add | `codex plugin remove` |
 | OpenAI Codex App | Plugins 面板 / marketplace | CLI 更新后 App 面板启用 | App 面板禁用 |
 | GitHub Copilot CLI | marketplace | `copilot plugin update` | `copilot plugin uninstall` |
 | Gemini CLI | `gemini extensions install` | `gemini extensions update` | `gemini extensions uninstall` |
-| OpenCode | plugin entry / skills 目录 | `git pull` | 删除 plugin/skills |
+| OpenCode | plugin entry / skills 目录 | `git pull` | 移除插件配置或专用链接 |
 | WorkBuddy | `ssf install-workbuddy` | 重新运行安装器 | 删除 marketplace 插件并禁用 |
 | CatPaw（妙手，预览） | `ssf package-catpaw <new-dir>` 后在客户端导入 | 重新生成并导入整个文件夹 | 在妙手技能管理中卸载 |
 | CodeBuddy Code CLI | `ssf install-codebuddy` | 重新运行安装器 | `ssf uninstall-codebuddy` |
 | Trae IDE / TRAE Work | `.trae/skills` / 上传 zip 或 .skill / marketplace | `git pull` + 重新导入 | UI 卸载或删除技能目录 |
-| Cline | `ssf install-cline` | 重新运行脚本 | 删除 `.cline/skills/`、`.clinerules/` |
-| Kiro | `ssf install-kiro` | 重新运行脚本 | 删除 `.kiro/skills/`、`.kiro/steering/` |
-| Windsurf | `ssf install-windsurf` | 重新运行脚本 | 删除 `.windsurf/skills/`、`.windsurf/rules/` |
-| Qwen Code | `ssf install-qwen` | 重新运行脚本 | 删除 `.qwen/skills/`、`.qwen/rules/` |
-| Amazon Q Developer | `ssf install-amazon-q` | 重新运行脚本 | 删除 `.amazonq/skills/`、`.amazonq/rules/` |
-| Roo Code | `ssf install-roocode` | 重新运行脚本 | 删除 `.roo/skills/`、`.roo/rules/` |
-| Continue | `ssf install-continue` | 重新运行脚本 | 删除 `.continue/skills/`、`.continue/rules/` |
-| Pi | `ssf install-pi` | 重新运行脚本 | 删除 `.pi/skills/` |
-| ZCODE | `ssf install-zcode` | 重新运行脚本 | 删除 `.zcode/skills/`、`.zcode/rules/` |
+| Cline | `ssf install-cline` | 重新运行脚本 | [按来源卸载](#共享目录卸载) |
+| Kiro | `ssf install-kiro` | 重新运行脚本 | [按来源卸载](#共享目录卸载) |
+| Windsurf | `ssf install-windsurf` | 重新运行脚本 | [按来源卸载](#共享目录卸载) |
+| Qwen Code | `ssf install-qwen` | 重新运行脚本 | [按来源卸载](#共享目录卸载) |
+| Amazon Q Developer | `ssf install-amazon-q` | 重新运行脚本 | [按来源卸载](#共享目录卸载) |
+| Roo Code | `ssf install-roocode` | 重新运行脚本 | [按来源卸载](#共享目录卸载) |
+| Continue | `ssf install-continue` | 重新运行脚本 | [按来源卸载](#共享目录卸载) |
+| Pi | `ssf install-pi` | 重新运行脚本 | [按来源卸载](#共享目录卸载) |
+| Qoder | `ssf install-qoder` | 重新运行脚本 | [按来源卸载](#共享目录卸载) |
+| ZCODE（兼容安装，先备份 `.zcode/hooks.json`） | `ssf install-zcode` | 重新运行脚本 | [按来源卸载](#共享目录卸载) |
 
 ---
 
@@ -62,7 +64,7 @@
 /plugin install spec-superflow@spec-superflow
 ```
 
-两行命令搞定。零拷贝、零配置。安装后自动加载 `hooks/hooks.json`，每次新会话自动注入上下文。
+安装后加载 `hooks/hooks.json`。仅在检测到活动变更时提示可恢复，普通会话不注入内容。
 
 ### 升级
 
@@ -70,7 +72,7 @@
 /plugin update spec-superflow@spec-superflow
 ```
 
-另外，每次启动 workflow 时，`workflow-start` 也会检查版本并提示是否需要升级。
+普通任务启动时不运行版本检查。
 
 ### 卸载
 
@@ -93,70 +95,24 @@ git clone https://github.com/MageByte-Zero/spec-superflow.git
 
 Cursor 原生发现 `.cursor/skills/`、`.agents/skills/`、`~/.cursor/skills/`，并兼容 `.claude/skills/`、`.codex/skills/` 等目录。安装脚本会把 `skills/` 复制到 `.cursor/skills/`，并生成 `.cursor/rules/phase-guard.mdc`（`alwaysApply: true`）。
 
-### 安装（推荐：一键脚本）
+### 安装与升级
+
+在目标项目中运行。安装器会写入 `.cursor/hooks.json`。已有自定义钩子时先备份，安装后合并原有配置。
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MageByte-Zero/spec-superflow/main/scripts/install-cursor.mjs | node -
+npx spec-superflow@latest install-cursor
 ```
 
-脚本会自动从 GitHub latest release 拉取最新版。
-
-### 升级
-
-重新运行安装命令即可（自动覆盖旧文件）：
+本地源码安装时，改用以下命令，整套技能会绑定到同一份运行时。
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MageByte-Zero/spec-superflow/main/scripts/install-cursor.mjs | node -
+node /absolute/path/to/spec-superflow/scripts/install-cursor.mjs --local /absolute/path/to/spec-superflow
+node .cursor/spec-superflow/scripts/spec-superflow.mjs --version
 ```
 
 ### 卸载
 
-```bash
-rm -rf .cursor/skills/
-rm -f .cursor/rules/phase-guard.mdc
-```
-
-> `.cursor/` 是本地生成目录，已在 `.gitignore` 中，不需要提交到仓库。
-
-### 从本地仓库部署（开发 / 测试）
-
-```bash
-git clone https://github.com/MageByte-Zero/spec-superflow.git
-cd your-project
-node /absolute/path/to/spec-superflow/scripts/install-cursor.mjs --local /absolute/path/to/spec-superflow
-```
-
-### 手动部署
-
-```bash
-git clone https://github.com/MageByte-Zero/spec-superflow.git
-mkdir -p .cursor/skills
-cp -R /absolute/path/to/spec-superflow/skills/* .cursor/skills/
-mkdir -p .cursor/rules
-# 手动创建 phase-guard.mdc，内容参考 scripts/install-cursor.mjs
-```
-
-### Session-Start Hook（Cursor）
-
-安装脚本会自动把 `hooks/hooks-cursor.json` 写入 `.cursor/hooks.json`。如果手动部署，需要自行复制：
-
-```bash
-cp /path/to/spec-superflow/hooks/hooks-cursor.json .cursor/hooks.json
-```
-
-### GitHub 导入
-
-也可以在 Cursor 的 **Customize → Rules → Add Rule → Remote Rule (Github)** 中输入仓库 URL 导入。对于需要 `scripts/`、`docs/`、`templates/` 的完整工作流，仍推荐一键脚本。
-
-### 验证
-
-在 Cursor Agent 中输入：
-
-```
-/workflow-start
-```
-
-如果能被调用，说明安装成功。
+按[共享目录卸载](#共享目录卸载)处理，并仅移除 `.cursor/hooks.json` 中本插件的 sessionStart 条目。
 
 ---
 
@@ -164,7 +120,7 @@ cp /path/to/spec-superflow/hooks/hooks-cursor.json .cursor/hooks.json
 
 Codex CLI 的主流方式是打开 `/plugins` 插件目录安装；自动化或社区分发场景使用 `codex plugin marketplace add`。
 
-> Codex CLI / App 当前加载插件声明的 skills，但本插件通过 `.codex-plugin/plugin.json` 中的 `"hooks": {}` 明确不启用 SessionStart hooks。新会话中请显式调用 `workflow-start`。
+> Codex CLI / App 当前加载插件声明的 skills，但本插件通过 `.codex-plugin/plugin.json` 中的 `"hooks": {}` 明确不启用 SessionStart hooks。新会话可直接调用所需的专业技能，实施和恢复使用 `workflow-start`。
 
 ### 安装（推荐：插件目录）
 
@@ -187,7 +143,7 @@ codex plugin add spec-superflow@awesome-codex-plugins
 当社区 marketplace 镜像尚未同步时，可直接指定本仓库的 release tag：
 
 ```bash
-codex plugin marketplace add MageByte-Zero/spec-superflow --ref v2.1.0
+codex plugin marketplace add MageByte-Zero/spec-superflow --ref v3.0.0
 codex plugin add spec-superflow@spec-superflow
 ```
 
@@ -323,32 +279,19 @@ git clone https://github.com/MageByte-Zero/spec-superflow.git
 
 ### 安装（Skills Symlink）
 
+仅在 `.agents/skills` 尚不存在时创建链接。
+
 ```bash
 git clone https://github.com/MageByte-Zero/spec-superflow.git
 mkdir -p your-project/.agents
 ln -s /absolute/path/to/spec-superflow/skills your-project/.agents/skills
 ```
 
-如果 symlink 不方便，直接复制：
+无法使用链接时，请使用插件模式，以保留技能与运行时的相对路径。
 
-```bash
-mkdir -p your-project/.agents
-cp -R /absolute/path/to/spec-superflow/skills your-project/.agents/skills
-```
+### 升级与卸载
 
-### 升级
-
-```bash
-cd /path/to/spec-superflow && git pull
-```
-
-如果用的是复制而非 symlink，升级后需要重新复制。
-
-### 卸载
-
-```bash
-rm -rf your-project/.agents/skills
-```
+在源码目录更新整个仓库。卸载时移除插件配置，或确认 `.agents/skills` 指向本仓库后仅移除该链接。
 
 详细说明见 [.opencode/INSTALL.md](.opencode/INSTALL.md)。
 
@@ -356,7 +299,7 @@ rm -rf your-project/.agents/skills
 
 ## WorkBuddy
 
-WorkBuddy 把 Skill 作为 marketplace 插件管理。安装器把 spec-superflow 部署为单个插件，包含 9 个 skill、运行时依赖（scripts/docs/templates/dist/hooks）、phase-guard 规则和 `.codebuddy-plugin/plugin.json` 清单，写入 `~/.workbuddy/plugins/marketplaces/<marketplace>/plugins/spec-superflow/`。
+WorkBuddy 把 Skill 作为 marketplace 插件管理。安装器把 spec-superflow 部署为单个插件，包含 6 个 skill、运行时依赖（scripts/templates/dist/hooks）、phase-guard 规则和 `.codebuddy-plugin/plugin.json` 清单，写入 `~/.workbuddy/plugins/marketplaces/<marketplace>/plugins/spec-superflow/`。
 
 安装器同时在 `~/.workbuddy/plugins/installed_plugins.json` 登记本地插件的路径与版本，并在 `settings.json` 启用。仅复制文件和写入 `enabledPlugins` 无法让当前桌面客户端识别插件。安装器不修改官方市场清单，也不表示已上架官方市场。
 
@@ -386,9 +329,9 @@ ssf install-workbuddy --dry-run
 ~/.workbuddy/plugins/marketplaces/cb_teams_marketplace/plugins/spec-superflow/
 ├── .codebuddy-plugin/plugin.json   ← 插件清单（name, version, skills[]）
 ├── commands/ssf/                   ← resume、switch、save Markdown command adapter
-├── skills/                         ← 9 个 skill（${CLAUDE_PLUGIN_ROOT} 已重写）
+├── skills/                         ← 6 个 skill（${CLAUDE_PLUGIN_ROOT} 已重写）
 ├── rules/phase-guard.md            ← phase-guard 规则（WorkBuddy 自动加载）
-├── scripts/  docs/  templates/     ← 运行时依赖
+├── scripts/  templates/     ← 运行时依赖
 ├── dist/  hooks/
 ├── package.json                    ← 同包 CLI 的版本元数据
 ```
@@ -410,7 +353,7 @@ rm -rf ~/.workbuddy/plugins/marketplaces/cb_teams_marketplace/plugins/spec-super
 ### 验证
 
 ```bash
-ls ~/.workbuddy/plugins/marketplaces/cb_teams_marketplace/plugins/spec-superflow/skills   # 应有 9 个 skill 目录
+ls ~/.workbuddy/plugins/marketplaces/cb_teams_marketplace/plugins/spec-superflow/skills   # 应有 6 个 skill 目录
 cat ~/.workbuddy/plugins/marketplaces/cb_teams_marketplace/plugins/spec-superflow/rules/phase-guard.md
 cat ~/.workbuddy/plugins/marketplaces/cb_teams_marketplace/plugins/spec-superflow/.codebuddy-plugin/plugin.json
 ```
@@ -421,23 +364,23 @@ cat ~/.workbuddy/plugins/marketplaces/cb_teams_marketplace/plugins/spec-superflo
 
 ## CatPaw（妙手，导入包预览）
 
-针对新版妙手工作台，使用[官方支持的本地技能文件夹导入](https://catpaw.meituan.com/docs#/desktop/skills-market)，不写入未经确认的内部目录。此命令随下一版本发布；在当前仓库可先运行：
+针对新版妙手工作台，使用[官方支持的本地技能文件夹导入](https://catpaw.meituan.com/docs#/desktop/skills-market)，不写入未经确认的内部目录。在源码根目录运行以下命令。
 
 ```bash
 node scripts/spec-superflow.mjs package-catpaw ./catpaw-spec-superflow
 ```
 
-输出目录必须不存在。生成的目录包含根 `SKILL.md`、九个流程技能以及同版本 CLI 和所需资源。在妙手「技能」→ 导入本地技能中选择这个文件夹；应用仅需发现根技能 `spec-superflow`，其余流程按需读取包内文件。若选择 ZIP 导入，先压缩完整文件夹，不要只上传 `SKILL.md`。
+输出目录必须不存在。生成的目录包含根 `SKILL.md`、六个独立技能以及同版本 CLI 和所需资源。在妙手「技能」→ 导入本地技能中选择这个文件夹；应用仅需发现根技能 `spec-superflow`，其余流程按需读取包内文件。若选择 ZIP 导入，先压缩完整文件夹，不要只上传 `SKILL.md`。
 
 使用时选择 `spec-superflow` 技能，或明确要求使用 spec-superflow。执行端需要 Node.js 20+ 和 Git。升级时用新版本 CLI 重新生成完整文件夹，再通过妙手导入；不要仅替换技能正文或单独升级全局 `ssf`。
 
-当前已验证生成包移动后仍能运行 CLI、读取参考文档及启动 direct 流程；尚未进行妙手客户端导入和模型调用验收，也未验证云端模式。
+当前已验证生成包移动后仍能运行 CLI、读取参考文档及恢复任务清单；尚未进行妙手客户端导入和模型调用验收，也未验证云端模式。
 
 ---
 
 ## CodeBuddy Code CLI
 
-CodeBuddy Code CLI 直接从 `~/.codebuddy/skills/` 读取 skill，从 `~/.codebuddy/rules/*.md` 自动加载规则（支持 frontmatter 控制是否总是应用），SessionStart hook 从 `~/.codebuddy/settings.json` 的 `hooks` 字段加载（**不是** `~/.codebuddy/hooks/hooks.json`——CodeBuddy 用户级 `hooks.json` 不会被自动加载）。与 WorkBuddy 的 marketplace 插件模型不同，CodeBuddy CLI 把 skill 直接放进共享 `skills/` 目录，与其他 skill 共存；运行时依赖（scripts/docs/templates/dist/hooks）放在独立的 `~/.codebuddy/spec-superflow/` 目录下作为 `${CLAUDE_PLUGIN_ROOT}`。安装器还会把三个 recovery command adapter 重写为调用已部署的本地 runtime（而非固定版本的 `npx` 包），并把 `phase-guard.md` 设为 `alwaysApply: false` 以避免影响普通项目。
+CodeBuddy Code CLI 直接从 `~/.codebuddy/skills/` 读取 skill，从 `~/.codebuddy/rules/*.md` 自动加载规则（支持 frontmatter 控制是否总是应用），SessionStart hook 从 `~/.codebuddy/settings.json` 的 `hooks` 字段加载（**不是** `~/.codebuddy/hooks/hooks.json`——CodeBuddy 用户级 `hooks.json` 不会被自动加载）。与 WorkBuddy 的 marketplace 插件模型不同，CodeBuddy CLI 把 skill 直接放进共享 `skills/` 目录，与其他 skill 共存；运行时依赖（scripts/templates/dist/hooks）放在独立的 `~/.codebuddy/spec-superflow/` 目录下作为 `${CLAUDE_PLUGIN_ROOT}`。安装器还会把三个 recovery command adapter 重写为调用已部署的本地 runtime（而非固定版本的 `npx` 包），并把 `phase-guard.md` 设为 `alwaysApply: false` 以避免影响普通项目。
 
 ### 安装（推荐：一键脚本）
 
@@ -450,7 +393,7 @@ npx spec-superflow@latest install-codebuddy
 - 在 `~/.codebuddy/spec-superflow/bin/` 生成 `ssf`（POSIX）、`ssf.cmd` / `ssf.ps1`（Windows）命令 shim，指向已部署的 `scripts/spec-superflow.mjs`；
 - 默认把 `bin/` 目录加入用户 PATH（幂等，重复安装不会产生重复条目），**新开终端**后即可像 `npm install -g spec-superflow` 一样直接使用 `ssf` 命令。
 
-> **Windows 前置依赖**：SessionStart hook 通过 `bash "<path>"` 执行（`hooks/session-start` 是 bash 脚本），因此 Windows 上需要 `bash` 在 PATH 中——请先安装 **Git for Windows**（自带 Git Bash）或启用 **WSL**。普通目录中 hook 不注入内容；仅当当前目录存在 `.spec-superflow.yaml` 时注入恢复提示。
+> **Windows 前置依赖**：SessionStart hook 通过 `bash "<path>"` 执行（`hooks/session-start` 是 bash 脚本），因此 Windows 上需要 `bash` 在 PATH 中——请先安装 **Git for Windows**（自带 Git Bash）或启用 **WSL**。普通目录中 hook 不注入内容；仅当当前目录存在 `.ssf.json` 时注入恢复提示。
 
 如果不想修改用户 PATH，用 `--no-path` 跳过（shim 仍会生成，可手动把 `bin/` 加入 PATH）：
 
@@ -481,13 +424,13 @@ ssf install-codebuddy --config-dir /path/to/.codebuddy
 ```text
 ~/.codebuddy/
 ├── spec-superflow/              ← pluginRoot（运行时依赖；${CLAUDE_PLUGIN_ROOT} 目标）
-│   ├── scripts/  docs/  templates/  dist/  hooks/
+│   ├── scripts/  templates/  dist/  hooks/
 │   │   └── session-start        ← 输出 hookSpecificOutput（CodeBuddy 分支）
 │   ├── bin/                     ← ssf 命令 shim（ssf / ssf.cmd / ssf.ps1，已加入用户 PATH）
 │   └── package.json
 ├── skills/                      ← 部署的 skill（路径已重写；其他 skill 保留）
 │   ├── workflow-start/
-│   └── ... (9 skills)
+│   └── ... (6 skills)
 ├── commands/ssf/                ← canonical recovery command adapters（共享目录，可含用户自建 command）
 │   ├── resume.md                ← 已重写：node <plugin>/scripts/spec-superflow.mjs（非 npx）
 │   ├── save.md                  ← allowed-tools: Bash(node:*)
@@ -509,7 +452,7 @@ npx spec-superflow@latest install-codebuddy
 
 ### 卸载
 
-推荐使用专用卸载命令——它会从 `settings.json` 精确移除 spec-superflow 的 `SessionStart` 条目（保留其他 hook 与所有设置字段），删除运行时目录（含 `bin/` 下的 ssf shim）、commands、phase-guard 规则与 9 个 skill 目录，并从用户 PATH 中移除 `~/.codebuddy/spec-superflow/bin` 条目（Windows 用户环境变量 / POSIX shell 配置文件；其他 PATH 条目保持不变）：
+推荐使用专用卸载命令——它会从 `settings.json` 精确移除 spec-superflow 的 `SessionStart` 条目（保留其他 hook 与所有设置字段），删除运行时目录（含 `bin/` 下的 ssf shim）、commands、phase-guard 规则与 6 个 skill 目录，并从用户 PATH 中移除 `~/.codebuddy/spec-superflow/bin` 条目（Windows 用户环境变量 / POSIX shell 配置文件；其他 PATH 条目保持不变）：
 
 ```bash
 ssf uninstall-codebuddy
@@ -533,13 +476,13 @@ ssf uninstall-codebuddy --config-dir /path/to/.codebuddy
 
 ```bash
 ssf --version                                               # 新终端中应可执行（若已注册 PATH）
-ls ~/.codebuddy/skills/                                       # 应包含 9 个 spec-superflow skill
+ls ~/.codebuddy/skills/                                       # 应包含 6 个 spec-superflow skill
 ls ~/.codebuddy/spec-superflow/bin/                           # 应含 ssf / ssf.cmd / ssf.ps1
 ls ~/.codebuddy/spec-superflow/hooks/session-start            # hook 脚本存在
 cat ~/.codebuddy/settings.json | grep -A4 SessionStart        # SessionStart 指向 spec-superflow/hooks/session-start
 grep allowed-tools ~/.codebuddy/commands/ssf/resume.md        # 应为 Bash(node:*)（非 npx）
 head -2 ~/.codebuddy/rules/phase-guard.md                    # frontmatter 应含 alwaysApply: false
-cat ~/.codebuddy/spec-superflow/package.json | grep version   # 期望版本，如 0.12.1
+cat ~/.codebuddy/spec-superflow/package.json | grep version   # 期望版本，与源码版本一致
 ```
 
 重启 CodeBuddy Code CLI 后，在对话中输入「用 workflow-start 开始」即可启动工作流。
@@ -550,34 +493,16 @@ cat ~/.codebuddy/spec-superflow/package.json | grep version   # 期望版本，�
 
 Trae IDE / TRAE Work 原生支持 `SKILL.md`。项目技能目录是 `.trae/skills/`，全局技能目录是 `~/.trae/skills/`；TRAE Work 也支持上传包含根级 `SKILL.md` 的 zip 或 `.skill` 文件，并可从内置 skill marketplace 安装。
 
-### 安装（本地目录）
+### 安装与升级
+
+将整个仓库保存在固定位置。客户端支持目录链接且目标路径尚不存在时，可使用下面的项目级链接。全局安装将目标换为 `~/.trae/skills`。仅复制技能正文会丢失随包 CLI，上传单个技能时无法使用完整的恢复和审批功能。
 
 ```bash
-git clone https://github.com/MageByte-Zero/spec-superflow.git
-mkdir -p .trae/skills
-cp -R spec-superflow/skills/* .trae/skills/
+mkdir -p .trae
+ln -s /absolute/path/to/spec-superflow/skills .trae/skills
 ```
 
-全局安装：
-
-```bash
-mkdir -p ~/.trae/skills
-cp -R spec-superflow/skills/* ~/.trae/skills/
-```
-
-### 升级
-
-```bash
-cd /path/to/spec-superflow && git pull
-cp -R skills/* ~/.trae/skills/
-```
-
-### 卸载
-
-```bash
-rm -rf .trae/skills/
-rm -rf ~/.trae/skills/
-```
+更新时同步整个仓库。卸载时确认链接指向本仓库后仅移除该链接。已有共享目录时保留其内容。
 
 ---
 
@@ -605,14 +530,12 @@ npx spec-superflow@latest install-qoder
 
 ### 卸载
 
-```bash
-rm -rf .qoder/skills .qoder/spec-superflow .qoder/rules/phase-guard.md
-```
+按[共享目录卸载](#共享目录卸载)核对 `.qoder/skills` 中的技能及 `.qoder/spec-superflow`、`.qoder/rules/phase-guard.md`。
 
 ### 验证
 
 ```bash
-ls .qoder/skills          # 应有 9 个 skill 目录
+ls .qoder/skills          # 应有 6 个 skill 目录
 cat .qoder/rules/phase-guard.md
 ```
 
@@ -631,15 +554,13 @@ git clone https://github.com/MageByte-Zero/spec-superflow.git
 然后配置客户端从以下路径加载技能：
 
 - `<repo>/skills`（直接指向仓库）
-- 或复制 / symlink 到客户端指定的技能目录
+- 或将客户端指定的技能目录链接到该路径，保留完整仓库
 
 ### 升级
 
 ```bash
 cd /path/to/spec-superflow && git pull
 ```
-
-如果用的是复制方式，升级后需要重新复制到客户端技能目录。
 
 ### 卸载
 
@@ -671,14 +592,12 @@ npx spec-superflow@latest install-cline
 
 ### 卸载
 
-```bash
-rm -rf .cline/skills .cline/spec-superflow .clinerules/phase-guard.md
-```
+按[共享目录卸载](#共享目录卸载)核对 `.cline/skills` 中的技能及 `.cline/spec-superflow`、`.clinerules/phase-guard.md`。
 
 ### 验证
 
 ```bash
-ls .cline/skills          # 应有 9 个 skill 目录
+ls .cline/skills          # 应有 6 个 skill 目录
 cat .clinerules/phase-guard.md
 ```
 
@@ -702,9 +621,7 @@ npx spec-superflow@latest install-kiro
 
 ### 卸载
 
-```bash
-rm -rf .kiro/skills .kiro/spec-superflow .kiro/steering/phase-guard.md
-```
+按[共享目录卸载](#共享目录卸载)核对 `.kiro/skills` 中的技能及 `.kiro/spec-superflow`、`.kiro/steering/phase-guard.md`。
 
 ### 验证
 
@@ -725,14 +642,12 @@ Codeium Windsurf 读取 `.windsurf/rules/*.md` 作为规则。安装脚本部署
 npx spec-superflow@latest install-windsurf
 ```
 
-### 升级 / 卸载 / 验证
+### 升级与验证
+
+卸载请按[共享目录卸载](#共享目录卸载)处理。
 
 ```bash
-# 升级
 npx spec-superflow@latest install-windsurf
-# 卸载
-rm -rf .windsurf/skills .windsurf/spec-superflow .windsurf/rules/phase-guard.md
-# 验证
 ls .windsurf/skills && cat .windsurf/rules/phase-guard.md
 ```
 
@@ -748,11 +663,12 @@ Qwen Code CLI（Gemini CLI fork）读取 `.qwen/rules/*.md` 作为规则。安�
 npx spec-superflow@latest install-qwen
 ```
 
-### 升级 / 卸载 / 验证
+### 升级与验证
+
+卸载请按[共享目录卸载](#共享目录卸载)处理。
 
 ```bash
 npx spec-superflow@latest install-qwen
-rm -rf .qwen/skills .qwen/spec-superflow .qwen/rules/phase-guard.md
 ls .qwen/skills && cat .qwen/rules/phase-guard.md
 ```
 
@@ -768,11 +684,12 @@ Amazon Q Developer CLI 读取 `.amazonq/rules/*.md` 作为规则。安装脚本�
 npx spec-superflow@latest install-amazon-q
 ```
 
-### 升级 / 卸载 / 验证
+### 升级与验证
+
+卸载请按[共享目录卸载](#共享目录卸载)处理。
 
 ```bash
 npx spec-superflow@latest install-amazon-q
-rm -rf .amazonq/skills .amazonq/spec-superflow .amazonq/rules/phase-guard.md
 ls .amazonq/skills && cat .amazonq/rules/phase-guard.md
 ```
 
@@ -788,11 +705,12 @@ Roo Code（Roo Cline）读取 `.roo/rules/*.md` 作为规则。安装脚本部�
 npx spec-superflow@latest install-roocode
 ```
 
-### 升级 / 卸载 / 验证
+### 升级与验证
+
+卸载请按[共享目录卸载](#共享目录卸载)处理。
 
 ```bash
 npx spec-superflow@latest install-roocode
-rm -rf .roo/skills .roo/spec-superflow .roo/rules/phase-guard.md
 ls .roo/skills && cat .roo/rules/phase-guard.md
 ```
 
@@ -808,11 +726,12 @@ Continue（VS Code 扩展）读取 `.continue/rules/*.md` 作为规则。安装�
 npx spec-superflow@latest install-continue
 ```
 
-### 升级 / 卸载 / 验证
+### 升级与验证
+
+卸载请按[共享目录卸载](#共享目录卸载)处理。
 
 ```bash
 npx spec-superflow@latest install-continue
-rm -rf .continue/skills .continue/spec-superflow .continue/rules/phase-guard.md
 ls .continue/skills && cat .continue/rules/phase-guard.md
 ```
 
@@ -820,7 +739,7 @@ ls .continue/skills && cat .continue/rules/phase-guard.md
 
 ## Pi
 
-Pi agent 从 `.pi/skills/`（全局 `.pi/agent/skills/`）读取技能。Pi 没有规则目录，安装脚本只部署 skills 到 `.pi/skills/`、运行时依赖到 `.pi/spec-superflow/`；启动工作流时需手动调用 `/workflow-start`。
+Pi agent 从 `.pi/skills/`（全局 `.pi/agent/skills/`）读取技能。Pi 没有规则目录，安装脚本只部署 skills 到 `.pi/skills/`、运行时依赖到 `.pi/spec-superflow/`；按任务显式调用对应技能。
 
 ### 安装
 
@@ -828,164 +747,23 @@ Pi agent 从 `.pi/skills/`（全局 `.pi/agent/skills/`）读取技能。Pi 没�
 npx spec-superflow@latest install-pi
 ```
 
-### 升级 / 卸载 / 验证
+### 升级与验证
+
+卸载请按[共享目录卸载](#共享目录卸载)处理。
 
 ```bash
 npx spec-superflow@latest install-pi
-rm -rf .pi/skills .pi/spec-superflow
-ls .pi/skills   # 应有 9 个 skill 目录
+ls .pi/skills   # 应有 6 个 skill 目录
 ```
 
-> Pi 无 phase-guard 规则自动注入，会话中请显式 `用 workflow-start 开始`。
+> Pi 无 phase-guard 规则自动注入，会话中请直接指定所需技能。
 
 ---
 
 ## 使用
 
-安装完成后，告诉 Agent：
-
-```
-用 workflow-start 开始
-```
-
-`workflow-start` 会检查当前工件目录，判断你处于探索 / 规格 / 桥接 / 执行 / 收口的哪个阶段，然后自动路由到正确的下一个 skill。
-
-- 启动新的变更 → `用 workflow-start 开始`
-- 恢复旧的变更 → `继续上次的工作流`
-- 不确定当前状态 → `帮我看看现在该干什么`
-
-## 工作流目录约定
-
-对于名为 `<change-name>` 的变更：
-
-```text
-changes/<change-name>/
-├── proposal.md
-├── design.md
-├── tasks.md
-├── specs/
-│   └── <capability>/
-│       └── spec.md
-└── execution-contract.md
-```
-
-流程线：`proposal/specs/design/tasks -> execution-contract.md -> 用户批准 -> execution plan -> 开始实现`
-
-规划本身不等于可以实现。如果 `execution-contract.md` 缺失、过时或未被用户批准，工作流会拒绝进入实现阶段。
-
-### 受 guard 保护的执行计划
-
-Full/legacy Hotfix 在 DP-4 必须保存 current execution plan 到
-`<change>/.superpowers/sdd/execution-plan.json`；它不属于 `execution-contract.md`。
-先运行 `ssf execution recommend`：它按任务量和 wave 策略列出 `inline`、
-`batch-inline`、`sdd` 并给出推荐，并保存当前 wave 的推荐凭据到
-`<change>/.superpowers/sdd/execution-recommendation.json`。Agent 展示候选项和理由后，
-`plan` 与 `revise` 必须消费匹配当前 artifact、contract 和 wave 的凭据；用户用 `--confirm`
-确认；若选择非推荐方式，必须用 `--acknowledge-recommendation` 记录风险确认。Batch
-Inline 始终串行，不会表示并行。Quick、direct Hotfix 与 `tweak`
-免除 contract、execution plan、review receipt 和 DP gate；它们在边界内验证后持久化 `test_result: pass`。
-
-```bash
-ssf execution recommend changes/my-change \
-  --wave foundation:parallel:1.1,1.2 \
-  --wave integration:serial:2.1:foundation --json
-ssf execution plan changes/my-change --mode sdd --confirm --acknowledge-recommendation --reason "independent work" \
-  --wave foundation:parallel:1.1,1.2 \
-  --wave integration:serial:2.1:foundation
-ssf execution show changes/my-change --json
-# 修订可以保留或切换模式；保留适用证据和未解决失败，不强制升级。
-ssf execution recommend changes/my-change \
-  --wave foundation:parallel:1.1,1.2 \
-  --wave integration:serial:2.1:foundation --json
-ssf execution revise changes/my-change --mode sdd --confirm --acknowledge-recommendation --reason "need parallel work" \
-  --wave foundation:parallel:1.1,1.2 \
-  --wave integration:serial:2.1:foundation
-ssf execution review changes/my-change --wave foundation --base <sha> --head <sha> \
-  --report .superpowers/sdd/reviews/foundation.md --verdict pass
-ssf finish changes/my-change
-```
-
-`--report` 相对于 `<change>` 解析，且必须位于
-`<change>/.superpowers/sdd/reviews/` 之下。`--base` 和 `--head` 必须是该
-`<change>` Git 工作树中的真实 commit，且 `base` 必须是 `head` 的祖先。
-`pass` 回执要求 `base` 与 `head` 之间存在实际文件差异；final review 的起点是**开工锚点** `review_base`——`ssf workflow start` 进入 executing 时记录当时的 commit 与分支（受保护主干另由隔离上下文记录）；重复确认或改 scope 重启不会把锚点改成当前 HEAD——缺锚点时优先继承隔离上下文已记录的起点，起点确实未知的执行中变更则留空，终评报错并要求补写，因此主干名不是 `main`/`master`、以及工作直接提交在该主干上的仓库同样可以终评；只有既无开工锚点也无可识别主干的旧/手工分支才回退到明确目标的 merge-base。不能用 `HEAD~1`。
-`<change>/.superpowers/sdd/reviews/` 的目录层级必须是物理、非符号链接目录；
-report 本身必须为普通、非空、非符号链接文件。
-在记录开工锚点之前就已进入执行的变更，可以用
-`ssf state set <change-dir> review_base <开工提交>` 补写一次（`target_branch` 同）。
-该命令会在写入前校验取值是本仓库的有效提交并保存规范化的完整 SHA——有效短 SHA 会被
-规范化为完整 SHA 后落盘；无效引用或不存在的提交一律拒绝、不落盘，避免先写坏锚点再被
-只写一次挡住而无法更正。
-`review_base` 与 `target_branch` 只写一次：已记录的值不能通过 `ssf state set` 覆盖或清空，
-否则审查范围可以被悄悄缩小；锚点确实写错时只能在状态文件中显式更正。
-
-`ssf isolate <change-dir>` 默认使用当前目录中的特性分支，只有显式 `--worktree` 才创建工作树。创建隔离上下文后会自动递归初始化子模块（存在
-`.gitmodules` 时），并向 `<change>/.superpowers/sdd/progress.md` 追加 cwd 不持续警告。
-`ssf execution review` 在记录 receipt 前校验 head 必须被至少一个非 `main`/`master`
-分支包含——head 只落在主干上会被拒绝且不写 receipt。当前 review policy 所要求的审查通过后，
-`ssf finish <change-dir>` 一条命令完成收尾：`merge --no-ff` 回主干、验证主干包含
-隔离分支全部提交；worktree 模式删除 worktree 与分支，branch 模式只删除隔离分支。`finish` 与 `review` 在 cwd 位于
-worktree 之外时会输出含 worktree 绝对路径的 WARN（不阻断执行）。
-
-每一个 wave 均须有当前 `pass` review receipt，才可启动依赖 wave 或进入 closing；
-修订计划会废止旧 receipt。恢复、切换和手动保存属于 control-plane overlay，不增加第九个状态。
-
-Delta spec 的规范路径是 `specs/<capability>/spec.md`。扁平的 `specs/<capability>.md` 和根级 `specs/spec.md` 都不会被当作合法规范静默通过。
-
-### `ssf inject` 用法
-
-```bash
-ssf inject changes/my-change --platforms cursor
-ssf inject changes/my-change --platforms all
-```
-
-省略 `--platforms` 时，只有在项目里**恰好检测到一个**平台标记时才会自动注入；如果检测到多个平台，必须显式传 `--platforms <platform>` 或 `--platforms all`。
-
-### 会话恢复与可选 prototype
-
-```bash
-ssf resume                         # 恰好一个活跃 change 时才自动选择
-ssf resume changes/my-change       # 只读恢复指定 change 摘要
-ssf switch changes/another-change  # 只读返回明确 change 的恢复上下文
-ssf save changes/my-change --task 1.1 --next "Run focused tests"
-ssf checkpoint save changes/my-change --task 1.1 --next "Run focused tests"
-ssf checkpoint list changes/my-change
-ssf checkpoint show changes/my-change 1.1
-ssf handoff create changes/my-change --type research --objective "Compare approaches" --expected-output "Recommendation" --acceptance "Evidence recorded"
-ssf handoff list changes/my-change
-ssf handoff finish changes/my-change <handoff-id>
-ssf handoff resolve changes/my-change <handoff-id> --decision accept
-```
-
-`resume` 与 `switch` 是只读恢复操作；`resume` 只会在恰好一个活跃 change 时自动选择。`switch` 只返回明确目标的恢复上下文，不修改 cwd、TUI 会话或任何隐藏指针；CLI 本身不切换当前对话关注对象，CodeBuddy/WorkBuddy adapter 或宿主 Agent 可用该上下文完成该动作。`save` 只手动复用既有 checkpoint 协议，不自动 commit、push 或 sync。`/ssf:resume`、`/ssf:switch`、`/ssf:save` 是 CodeBuddy/WorkBuddy Markdown command adapter，会分发至相同的 CLI guard，不为其他平台承诺完全相同的 slash 名称。
-
-Checkpoint 是任务级恢复上下文。`result-ready` handoff 在继续受影响的工作前必须显式审阅并 resolve。Prototype 只在用户明确确认后创建；后端、CLI、配置和内部重构不会自动进入 prototype 流程。handoff 结果不会自动修改 `design.md` 或 `tasks.md`。
+明确调用 spec-superflow 后，简单任务直接处理。需要交接时，运行 `ssf init changes/<name> --tasks`，在任务目录维护 `tasks.md`。使用 `ssf resume changes/<name> --json` 只读恢复。`/ssf:save` 由宿主更新同一份任务清单。审批和同步示例见 [README](README.md) 与[随包指南](templates/v3.md)。
 
 ## 验证
 
-安装后验证：
-
-- `workflow-start` skill 已可用
-- 其余 8 个 skill 全部可见
-
-## 故障排查
-
-### Agent 找不到 skill
-
-- 检查 skill 目录名是否与 skill 名一致
-- 检查目录下是否存在 `SKILL.md`
-
-### 工作流过早开始实现
-
-从 `workflow-start` 入口开始，不要直接调用 `build-executor`。
-
-Full/legacy 推荐流程：`exploring -> specifying -> bridging -> approved-for-build -> execution plan -> executing -> closing`
-
-Quick（≤3 单模块代码文件/任务）与 direct Hotfix（incident，≤2）走 `exploring -> approved-for-build -> executing`。Quick 低风险时同轮推荐/接受；若涉及 PRD、Spec/Design、API、数据/权限或跨模块，必须展示风险并由用户选择 Quick 或 Full。选择 Quick 时记录 `tdd`、`new-test` 或 `bounded` 验证策略；direct Hotfix 必须复现原症状回归。legacy Hotfix 才走最小契约、DP-3、plan/review 路径。
-
-Execution efficiency: Native = `inline`, default review policy `final`; SDD = optional delegation with `wave` review. `execution revise` may retain or change mode. Reports are immutable snapshots. `closing` is logical completion; recorded pending physical finish remains resumable. `finish` uses the recorded target and never force-removes work.
-
-
-### Recovery and execution cost boundaries
-
-Default isolation uses a feature branch in the current checkout; worktrees require explicit `--worktree`. Native execution reuses unchanged approvals and requires explicit authorization for delegation. Final reviews cover the full change through repairs. Unfinished physical finish remains recoverable and revalidates once per attempt.
+运行 `ssf --version` 和 `ssf runtime asset read templates/v3.md`。若客户端未发现技能，检查安装目录中的 `skills/workflow-start/SKILL.md` 和同包的 `scripts/spec-superflow.mjs`，再重新加载客户端。

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# v2.1.0: conditional injection
-# Keep the installed workflow dormant unless its own state file is present.
+# v3.0.0: conditional injection
+# Keep the installed workflow dormant unless its own change record is present.
 # Explicit user requests are handled by the installed skill catalog after the
 # session starts, so inactive sessions need no injected reminder at all.
 active_dir=""
@@ -11,7 +11,7 @@ for candidate in \
   "${CURSOR_PROJECT_DIR:-}" \
   "${CLAUDE_PROJECT_DIR:-}"
 do
-  if [ -n "$candidate" ] && [ -f "$candidate/.spec-superflow.yaml" ]; then
+  if [ -n "$candidate" ] && [ -f "$candidate/.ssf.json" ]; then
     active_dir="$candidate"
     break
   fi
@@ -19,7 +19,7 @@ done
 
 [ -n "$active_dir" ] || exit 0
 
-msg="Active spec-superflow state detected. Use workflow-start only when asked to continue this change."
+msg="Active spec-superflow change detected. Use workflow-start only when asked to continue this change."
 
 # Four platforms share the same message, only output format differs.
 # CodeBuddy Code CLI (detected via CODEBUDDY_PROJECT_DIR) loads hooks from

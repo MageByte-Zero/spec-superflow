@@ -1,22 +1,10 @@
-// Documentation contract for Wave 2 Task 2.1: every workflow skill gives a
-// concise, consistent user-facing handoff at normal, blocked, and approval gates.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const ROOT = process.cwd();
-const SKILLS = [
-  'workflow-start',
-  'need-explorer',
-  'spec-writer',
-  'contract-builder',
-  'build-executor',
-  'bug-investigator',
-  'code-reviewer',
-  'release-archivist',
-  'spec-merger',
-];
+const SKILLS = readdirSync(join(ROOT, 'skills'), { withFileTypes: true }).filter(d => d.isDirectory());
 
 function readSkill(skill) {
   return readFileSync(join(ROOT, 'skills', skill, 'SKILL.md'), 'utf8');
@@ -24,12 +12,10 @@ function readSkill(skill) {
 
 describe('concise workflow handoff documentation', () => {
   it('does not duplicate a mandatory report template across skills', () => {
-    for (const skill of SKILLS) assert.doesNotMatch(readSkill(skill), /## Standard User-Facing Handoff/);
-    assert.match(readSkill('workflow-start'), /Progress updates.*one short paragraph/is);
-    assert.match(readSkill('workflow-start'), /Continue authorized internal work/is);
+    for (const { name } of SKILLS) assert.doesNotMatch(readSkill(name), /## Standard User-Facing Handoff/);
   });
-  it('distinguishes logical closure from pending physical finish', () => {
-    assert.match(readSkill('release-archivist'), /logical closure.*does not claim merge/is);
-    assert.match(readSkill('release-archivist'), /Cleanup failure remains cleanup-pending/i);
+  it('preserves failures and separates publication from delivery', () => {
+    assert.match(readSkill('workflow-start'), /Delivery grants no merge or release/i);
+    assert.match(readSkill('workflow-start'), /Report failures and unverified scope/i);
   });
 });

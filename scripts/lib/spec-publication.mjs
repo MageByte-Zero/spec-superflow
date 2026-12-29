@@ -1,41 +1,8 @@
-// Shared publication seam: an active change's delta specs are applied to the
-// project's published baseline and verified later by the closing guard.
-import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
-import { basename, dirname, join, relative, resolve } from 'node:path';
-import {
-  extractRequirementsSection,
-  parseDeltaSpec,
-  Validator,
-} from '../../dist/index.js';
-import { findCanonicalSpecFiles, relativeSpecPath, validateSpecPathLayout } from './spec-paths.mjs';
+import { basename, dirname, join, resolve } from 'node:path';
+import { extractRequirementsSection, parseDeltaSpec, Validator } from '../../dist/index.js';
 
 const DELTA_HEADER_RE = /^##\s+(ADDED|MODIFIED|REMOVED|RENAMED)\s+Requirements\s*$/im;
-const RECEIPT_VERSION = 1;
 
-function toPosix(value) {
-  return value.replace(/\\/g, '/');
-}
-
-function digest(entries) {
-  const hash = createHash('sha256');
-  for (const [name, content] of [...entries].sort(([left], [right]) => left.localeCompare(right))) {
-    hash.update(name);
-    hash.update('\0');
-    hash.update(content);
-    hash.update('\0');
-  }
-  return `sha256:${hash.digest('hex')}`;
-}
-
-function capabilityFromSpecFile(changeDir, file) {
-  const parts = relative(join(changeDir, 'specs'), file).split(/[/\\]/);
-  return parts[0];
-}
-
-function targetPath(projectRoot, capability) {
-  return join(projectRoot, 'specs', capability, 'spec.md');
-}
 
 function requirementIndex(blocks, name) {
   return blocks.findIndex(block => block.name === name);
@@ -129,10 +96,10 @@ function withCanonicalPurpose(before, capability, deltaContent, warnings, isNewB
   return `${before.trimEnd() || `# ${capability}`}\n\n## Purpose\n\n${purpose}`;
 }
 
-function validateDeltaOrThrow(deltaContent) {
+function validateDeltaOrThrow(deltaContent, capability) {
   const report = new Validator().validateDeltaSpec(deltaContent);
   if (!report.valid) {
-    throw new Error(`Invalid delta spec: ${report.issues.map(issue => issue.message).join('; ')}`);
+    throw new Error(`Invalid delta spec for ${capability}: ${report.issues.map(issue => issue.message).join('; ')}`);
   }
 }
 
@@ -153,28 +120,8 @@ function baselineParts(content, capability) {
     return { before: `# ${capability}`, preamble: '', bodyBlocks: [], after: '' };
   }
 
-  if (!DELTA_HEADER_RE.test(content)) {
-    const parts = extractRequirementsSection(content);
-    return { ...parts, headerLine: '## Requirements' };
-  }
-
-  const plan = parseDeltaSpec(content);
-  if (plan.removed.length > 0 || plan.renamed.length > 0) {
-    throw new Error(
-      `Cannot safely normalize legacy delta baseline for '${capability}' containing REMOVED or RENAMED operations. Restore a canonical baseline before syncing.`,
-    );
-  }
-  const firstDelta = content.search(/^##\s+(ADDED|MODIFIED|REMOVED|RENAMED)\s+Requirements\s*$/im);
-  const before = content.slice(0, firstDelta).trimEnd() || `# ${capability}`;
-  const blocks = [...plan.added, ...plan.modified];
-  const names = new Set();
-  for (const block of blocks) {
-    if (names.has(block.name)) {
-      throw new Error(`Cannot normalize legacy delta baseline for '${capability}': duplicate requirement '${block.name}'.`);
-    }
-    names.add(block.name);
-  }
-  return { before, preamble: '', bodyBlocks: blocks, after: '' };
+  if (DELTA_HEADER_RE.test(content)) throw new Error('Expected a canonical baseline for ' + capability);
+  return { ...extractRequirementsSection(content), headerLine: '## Requirements' };
 }
 
 /**
@@ -183,7 +130,7 @@ function baselineParts(content, capability) {
  * separate from the established string-returning public wrapper below.
  */
 export function applyDeltaToBaselineDetailed(baselineContent, deltaContent, capability) {
-  validateDeltaOrThrow(deltaContent);
+  validateDeltaOrThrow(deltaContent, capability);
   const isNewBaseline = !baselineContent.trim();
   const parts = baselineParts(baselineContent, capability);
   const blocks = [...parts.bodyBlocks];
@@ -277,66 +224,4 @@ export function resolvePublicationContext(changeDir) {
     projectRoot,
     baselineSpecsDir: join(projectRoot, 'specs'),
   };
-}
-
-export function publicationCapabilities(changeDir, specFiles = findCanonicalSpecFiles(changeDir)) {
-  return [...new Set(specFiles.map(file => capabilityFromSpecFile(changeDir, file)))].sort();
-}
-
-export function hashChangeDelta(changeDir, specFiles = findCanonicalSpecFiles(changeDir)) {
-  return digest(specFiles.map(file => [relativeSpecPath(changeDir, file), readFileSync(file, 'utf-8')]));
-}
-
-export function hashPublishedBaseline(projectRoot, capabilities) {
-  return digest(capabilities.map(capability => {
-    const file = targetPath(projectRoot, capability);
-    return [toPosix(relative(projectRoot, file)), existsSync(file) ? readFileSync(file, 'utf-8') : '<missing>'];
-  }));
-}
-
-export function encodePublicationReceipt(receipt) {
-  return Buffer.from(JSON.stringify(receipt), 'utf-8').toString('base64url');
-}
-
-export function decodePublicationReceipt(value) {
-  if (typeof value !== 'string' || !value) return null;
-  try {
-    const parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf-8'));
-    return parsed && typeof parsed === 'object' ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-export function createPublicationReceipt(changeDir, projectRoot, specFiles, baselineBeforeHash) {
-  const capabilities = publicationCapabilities(changeDir, specFiles);
-  return {
-    version: RECEIPT_VERSION,
-    source_hash: hashChangeDelta(changeDir, specFiles),
-    baseline_before_hash: baselineBeforeHash,
-    baseline_after_hash: hashPublishedBaseline(projectRoot, capabilities),
-    capabilities,
-  };
-}
-
-/** Return deterministic receipt validation used by the closing guard. */
-export function validatePublicationReceipt(changeDir, encodedReceipt) {
-  const receipt = decodePublicationReceipt(encodedReceipt);
-  if (!receipt || receipt.version !== RECEIPT_VERSION || !Array.isArray(receipt.capabilities)) {
-    return { pass: false, reason: 'Publication receipt is missing or invalid.' };
-  }
-  const layout = validateSpecPathLayout(changeDir, { requireSpecs: true });
-  if (!layout.pass) return { pass: false, reason: layout.failures.join(' ') };
-  const context = resolvePublicationContext(changeDir);
-  const capabilities = publicationCapabilities(changeDir, layout.specFiles);
-  if (JSON.stringify(capabilities) !== JSON.stringify([...receipt.capabilities].sort())) {
-    return { pass: false, reason: 'Publication receipt capabilities no longer match the active change.' };
-  }
-  if (hashChangeDelta(changeDir, layout.specFiles) !== receipt.source_hash) {
-    return { pass: false, reason: 'The active change delta has changed since publication.' };
-  }
-  if (hashPublishedBaseline(context.projectRoot, capabilities) !== receipt.baseline_after_hash) {
-    return { pass: false, reason: 'The published baseline has changed since publication.' };
-  }
-  return { pass: true, reason: '' };
 }

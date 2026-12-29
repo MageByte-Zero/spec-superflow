@@ -10,11 +10,11 @@ async function loadModule(relPath) {
 }
 
 describe('runtime-rewrite', () => {
-  it('rewrites a bare ssf debug invocation to the local runtime', async () => {
+  it('rewrites a bare ssf workflow invocation to the local runtime', async () => {
     const { rewriteRuntime } = await loadModule('scripts/lib/runtime-rewrite.mjs');
-    const out = rewriteRuntime('Run `ssf debug attempt record <change-dir>`.', '/root/plugin');
-    assert.doesNotMatch(out, /\bssf debug\b/);
-    assert.match(out, /node ['"].+spec-superflow\.mjs['"] debug attempt record/);
+    const out = rewriteRuntime('Run `ssf workflow check <change-dir>`.', '/root/plugin');
+    assert.doesNotMatch(out, /\bssf workflow\b/);
+    assert.match(out, /node ['"].+spec-superflow\.mjs['"] workflow check/);
   });
 
   it('rewrites npx and node scripts forms', async () => {

@@ -533,19 +533,23 @@ export class Validator {
     return names;
   }
 
-  detectSyncConflicts(deltaSpecs: Array<{ changeName: string; content: string }>): ConflictReport {
+  detectSyncConflicts(deltaSpecs: Array<{ changeName: string; content: string; capability?: string }>): ConflictReport {
     const reqToChanges = new Map<string, string[]>();
 
-    for (const { changeName, content } of deltaSpecs) {
+    for (const { changeName, content, capability } of deltaSpecs) {
       const plan = parseDeltaSpec(content);
       const names: string[] = [
         ...plan.modified.map(b => normalizeRequirementName(b.name)),
         ...plan.renamed.map(r => normalizeRequirementName(r.to)),
       ];
+      names.push(...plan.added.map(b => normalizeRequirementName(b.name)),
+        ...plan.removed.map(normalizeRequirementName),
+        ...plan.renamed.map(r => normalizeRequirementName(r.from)));
       for (const name of names) {
-        const existing = reqToChanges.get(name) || [];
-        existing.push(changeName);
-        reqToChanges.set(name, existing);
+        const key = capability ? capability + '/' + name : name;
+        const existing = reqToChanges.get(key) || [];
+        if (!existing.includes(changeName)) existing.push(changeName);
+        reqToChanges.set(key, existing);
       }
     }
 

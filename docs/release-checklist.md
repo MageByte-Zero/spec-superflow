@@ -11,35 +11,21 @@ Use this checklist before publishing a new version of `spec-superflow`.
 - `LICENSE` is present
 - `ssf version <semver>` covers all manifests (JSON) + documentation (Markdown/shell)
 - `node scripts/check-version-consistency.mjs` passes (also runs in CI)
-- Verify all nine runtime-dependent canonical skills invoke the CLI bundled with the same release, and local installer output binds them to its bundled `scripts/spec-superflow.mjs`; do not add independent npm version pins to source skills.
+- Verify all runtime-dependent canonical skills invoke the CLI bundled with the same release, and local installer output binds them to its bundled `scripts/spec-superflow.mjs`; do not add independent npm version pins to source skills.
 - Verify `.github/plugin/marketplace.json` and `.claude-plugin/marketplace.json` versions match
 
 ## Workflow Integrity
 
-- skill descriptions still match their actual responsibilities
-- `workflow-start` still acts as the primary entry point
-- `contract-builder` remains limited to legacy changes and retains their recorded approval obligations; new direct/planned changes do not create a handwritten execution contract.
-- planning artifacts and execution contract roles remain distinct
-- self-contained ownership is preserved
+- Check all six skills and their bundled references. A bounded fix must need no workflow command.
+- Exercise a fresh `init --tasks`, a handoff through tasks.md and read-only resume/switch.
+- Verify formal approval, revocation, changed scope and missing evidence. Confirm preview never writes and a changed baseline blocks application.
+- Verify engineering tests independently of `workflow check`. Report limitations and preserve failures.
 
-## Templates And Docs
+## Interrupted publication
 
-- templates reflect the current workflow expectations
-- `docs/artifact-contract.md` matches the templates and skills
-- `docs/state-machine.md` matches the actual workflow routing model
-- Recovery remains a control-plane overlay: resume/switch are read-only, save writes only the compatible checkpoint, and no ninth state is documented.
-- examples still demonstrate the documented workflow
-
-## Example Quality
-
-Validate examples according to their recorded workflow variant. Existing legacy fixtures in `docs/examples/` retain the following artifacts; new planned examples require proposal.md + tasks.md, with specs/design only when needed:
-
-- `README.md` explains the scenario
-- `proposal.md` defines intent and scope
-- `specs/` define testable behavior
-- `design.md` defines technical shape and constraints
-- `tasks.md` defines execution order
-- `execution-contract.md` defines approved build rules
+- Test competing edits, approval withdrawal between files, permissions and rollback on the target filesystem. Use a filesystem supporting hard links. POSIX mode checks do not certify ACLs or extended attributes.
+- After interruption, stop writers. Preserve the affected change and `specs/<capability>/.ssf-*/` directories. Compare `original`, `next`, any `rollback`, the current file and the publication receipt before restoring any file. Resolve divergent edits explicitly.
+- Only clear abandoned `changes/.ssf-publish.lock` or `changes/<name>/.ssf-write.lock` after checking ownership, pending writes and recovery evidence. Preview again. Never treat an interrupted run as successful.
 
 ## CLI And Config
 
@@ -49,7 +35,7 @@ Validate examples according to their recorded workflow variant. Existing legacy 
 - `node scripts/spec-superflow.mjs --help` — all subcommands listed
 - Verify `commands/ssf/resume.md`, `commands/ssf/switch.md`, and `commands/ssf/save.md` are complete canonical Markdown command assets.
 - `node --test tests/lib/recovery-command-assets.test.mjs` — scans every command asset for checkout-specific absolute paths; any failure is a release blocker.
-- `node scripts/spec-superflow.mjs install-workbuddy --dry-run` — finds all 9 skills, all 3 recovery commands, and target paths.
+- `node scripts/spec-superflow.mjs install-workbuddy --local "$PWD" --dry-run` — finds all 6 skills, all 3 recovery commands, and target paths.
 - Run `install-workbuddy` against a temporary home and verify it installs `ssf:resume`, `ssf:switch`, and `ssf:save` as complete command assets.
 
   ```bash
@@ -68,9 +54,8 @@ Validate examples according to their recorded workflow variant. Existing legacy 
     echo "Installed command assets contain the local checkout path" >&2
     exit 1
   fi
-  test "$(find "$SSF_WORKBUDDY_PLUGIN/skills" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')" = 9
+  test "$(find "$SSF_WORKBUDDY_PLUGIN/skills" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')" = 6
   test -d "$SSF_WORKBUDDY_PLUGIN/scripts"
-  test -d "$SSF_WORKBUDDY_PLUGIN/docs"
   test -d "$SSF_WORKBUDDY_PLUGIN/templates"
   test -d "$SSF_WORKBUDDY_PLUGIN/dist"
   test -d "$SSF_WORKBUDDY_PLUGIN/hooks"
@@ -82,26 +67,27 @@ Validate examples according to their recorded workflow variant. Existing legacy 
 - Run `install-codebuddy` against a temporary config dir and verify the `settings.json` SessionStart contract, command rewrite, phase-guard frontmatter, and safe uninstall.
 
   ```bash
-  # Local release-candidate smoke for CodeBuddy (never writes ~/.codebuddy).
+  # POSIX shell only. Use the Windows CI smoke for Windows shims.
   SSF_CODEBUDDY_SMOKE_HOME="$(mktemp -d)"
-  node scripts/spec-superflow.mjs install-codebuddy --local "$PWD" --config-dir "$SSF_CODEBUDDY_SMOKE_HOME"
+  node scripts/spec-superflow.mjs install-codebuddy --local "$PWD" --config-dir "$SSF_CODEBUDDY_SMOKE_HOME" --no-path
   test -f "$SSF_CODEBUDDY_SMOKE_HOME/settings.json"
   grep -q '"SessionStart"' "$SSF_CODEBUDDY_SMOKE_HOME/settings.json"
   grep -q 'alwaysApply: false' "$SSF_CODEBUDDY_SMOKE_HOME/rules/phase-guard.md"
   ! grep -q 'npx --yes --package spec-superflow@' "$SSF_CODEBUDDY_SMOKE_HOME/commands/ssf/resume.md"
   grep -q 'Bash(node:\*)' "$SSF_CODEBUDDY_SMOKE_HOME/commands/ssf/resume.md"
-  test "$(find "$SSF_CODEBUDDY_SMOKE_HOME/skills" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')" = 9
+  test "$(find "$SSF_CODEBUDDY_SMOKE_HOME/skills" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')" = 6
   # Uninstall must preserve unrelated skills/settings.
   mkdir -p "$SSF_CODEBUDDY_SMOKE_HOME/skills/other-skill"
   printf -- '---\nname: other-skill\n---\n' > "$SSF_CODEBUDDY_SMOKE_HOME/skills/other-skill/SKILL.md"
-  node scripts/spec-superflow.mjs uninstall-codebuddy --config-dir "$SSF_CODEBUDDY_SMOKE_HOME"
+  # Uninstall also checks the shell profile, so isolate HOME on POSIX.
+  HOME="$SSF_CODEBUDDY_SMOKE_HOME" node scripts/spec-superflow.mjs uninstall-codebuddy --config-dir "$SSF_CODEBUDDY_SMOKE_HOME"
   test -d "$SSF_CODEBUDDY_SMOKE_HOME/skills/other-skill"
   test ! -d "$SSF_CODEBUDDY_SMOKE_HOME/spec-superflow"
   node --test tests/lib/cmd-install-codebuddy.test.mjs
   ```
 - `npm run test:raw-mode` — packs the current source and runs a canonical runtime in an empty directory with no plugin-root variables or global `ssf`.
 - Run a representative local-installer smoke test.
-- `spec-superflow.config.json` absence still works (backward compatible defaults)
+- Confirm the packaged CLI works without any project configuration in a fresh directory.
 - `package.json` `bin` field points to correct entry script
 
 ## AI Agent Marketplace Delivery
@@ -154,6 +140,6 @@ Do one last read of:
 - `docs/README_en.md`
 - `INSTALL.md`
 - `skills/workflow-start/SKILL.md`
-- `skills/contract-builder/SKILL.md`
+- `templates/v3.md`
 
 If those five files feel coherent together, the release is usually in good shape.

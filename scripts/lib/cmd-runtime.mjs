@@ -8,20 +8,10 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..', '..');
 
 const ASSETS = new Set([
-  'docs/artifact-contract.md',
-  'docs/decision-points.md',
-  'docs/state-machine.md',
-  'docs/legacy-workflow.md',
-  'skills/build-executor/implementer-prompt.md',
-  'skills/build-executor/task-reviewer-prompt.md',
-  'skills/build-executor/re-review-prompt.md',
-  'skills/build-executor/writing-good-tests.md',
-  'skills/code-reviewer/code-reviewer-prompt.md',
-  'templates/design.md',
-  'templates/execution-contract.md',
-  'templates/proposal.md',
+  'templates/writing-good-tests.md',
+  'templates/architecture.md',
   'templates/spec.md',
-  'templates/tasks.md',
+  'templates/v3.md',
 ]);
 
 export async function run(args) {
@@ -30,12 +20,6 @@ export async function run(args) {
   switch (operation) {
     case 'check-update':
       return runScript('scripts/check-update.mjs', rest);
-    case 'infer':
-      return runScript('scripts/infer-workflow.mjs', rest);
-    case 'guard':
-      return runScript('scripts/guard/guard.mjs', rest);
-    case 'config':
-      return runReadOnlyConfig(rest);
     case 'asset':
       return readAsset(rest);
     default:
@@ -52,14 +36,6 @@ function runScript(relativeScript, args) {
 
   if (result.error) throw result.error;
   if (result.status !== 0) process.exitCode = result.status ?? 1;
-}
-
-async function runReadOnlyConfig(args) {
-  if (args.includes('--set')) {
-    return usage('runtime config is read-only; use the main ssf config command to change configuration');
-  }
-  const { run: runConfig } = await import('./cmd-config.mjs');
-  await runConfig(args);
 }
 
 function readAsset(args) {
@@ -79,11 +55,6 @@ function usage(message) {
   console.error(message);
   console.error(`Usage:
   ssf runtime check-update
-  ssf runtime infer <change-dir>
-  ssf runtime guard check <change-dir> <from-state> <to-state> [--workflow <mode>] [--json]
-  ssf runtime config [--get <path>|--resolve-model <profile>]
   ssf runtime asset read <allowed-relative-path>`);
   process.exitCode = 2;
 }
-
-export { ASSETS };

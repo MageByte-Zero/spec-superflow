@@ -10,6 +10,8 @@ export const PLATFORM_RUNTIME_INVENTORY = [
   { id: 'gemini-cli', modes: ['native-root', 'canonical-fallback'] },
   { id: 'opencode', modes: ['canonical-fallback'] },
   { id: 'workbuddy', modes: ['native-root', 'installer-rewrite'] },
+  { id: 'codebuddy', modes: ['installer-rewrite'] },
+  { id: 'qoder', modes: ['installer-rewrite'] },
   { id: 'trae', modes: ['native-root', 'canonical-fallback'] },
   { id: 'cline', modes: ['installer-rewrite'] },
   { id: 'kiro', modes: ['installer-rewrite'] },

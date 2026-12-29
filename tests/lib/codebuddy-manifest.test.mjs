@@ -8,11 +8,8 @@ import { join } from 'node:path';
 const ROOT = process.cwd();
 const EXPECTED_SKILLS = [
   'bug-investigator',
-  'build-executor',
   'code-reviewer',
-  'contract-builder',
   'need-explorer',
-  'release-archivist',
   'spec-merger',
   'spec-writer',
   'workflow-start',

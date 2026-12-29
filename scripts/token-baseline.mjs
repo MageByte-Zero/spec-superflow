@@ -14,11 +14,8 @@ const TARGETS = [
   { path: 'skills/workflow-start/SKILL.md', label: 'skill: workflow-start' },
   { path: 'skills/need-explorer/SKILL.md', label: 'skill: need-explorer' },
   { path: 'skills/spec-writer/SKILL.md', label: 'skill: spec-writer' },
-  { path: 'skills/contract-builder/SKILL.md', label: 'skill: contract-builder' },
-  { path: 'skills/build-executor/SKILL.md', label: 'skill: build-executor' },
   { path: 'skills/bug-investigator/SKILL.md', label: 'skill: bug-investigator' },
   { path: 'skills/code-reviewer/SKILL.md', label: 'skill: code-reviewer' },
-  { path: 'skills/release-archivist/SKILL.md', label: 'skill: release-archivist' },
   { path: 'skills/spec-merger/SKILL.md', label: 'skill: spec-merger' },
 ];
 

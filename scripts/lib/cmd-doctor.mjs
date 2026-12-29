@@ -1,12 +1,11 @@
-// ssf doctor — health check for spec-superflow installation and project
+// ssf doctor — health check for the installed spec-superflow package
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { loadConfig } from './config-loader.mjs';
+import { fileURLToPath } from 'node:url';
 import { PLATFORM_RUNTIME_INVENTORY } from './platform-runtime-inventory.mjs';
 
 const RUNTIME_SKILLS = new Set([
-  'workflow-start', 'need-explorer', 'spec-writer', 'contract-builder',
-  'build-executor', 'code-reviewer', 'bug-investigator', 'release-archivist', 'spec-merger',
+  'workflow-start', 'spec-writer', 'spec-merger',
 ]);
 
 function readJsonIfExists(filePath) {
@@ -41,8 +40,9 @@ function checkVersionConsistency(root) {
   const uniqueVersions = [...new Set(Object.values(versions).filter(Boolean))];
   const pkgVersion = versions['package.json:version'];
 
-  if (uniqueVersions.length <= 1) {
-    return { pass: true, message: `Version: ${pkgVersion} (consistent across ${Object.keys(versions).filter(k => versions[k]).length} manifest fields)` };
+  if (!pkgVersion) return { pass: false, message: 'package.json version missing' };
+  if (uniqueVersions.length === 1) {
+    return { pass: true, message: `${pkgVersion} (consistent across ${Object.keys(versions).filter(k => versions[k]).length} manifest fields)` };
   }
   const mismatches = Object.entries(versions)
     .filter(([, v]) => v !== pkgVersion)
@@ -127,7 +127,7 @@ function checkRuntimeDistribution(root) {
       issues.push(`${name}: plugin-root placeholder remains`);
       continue;
     }
-    if (new RegExp(`\\b${sourceRuntimeCommand}\\s+(?:audit|checkpoint|config|debug|doctor|execution|finish|handoff|inject|isolate|list|resume|runtime|save|state|switch|sync|validate|version|workflow)\\b`).test(content)) continue;
+    if (new RegExp(`\\b${sourceRuntimeCommand}\\s+(?:doctor|init|list|resume|runtime|switch|sync|validate|version|workflow)\\b`).test(content)) continue;
     const localPaths = localRuntimePaths(content);
     if (localPaths.length > 0) {
       if (localPaths.every(existsSync)) continue;
@@ -221,8 +221,7 @@ function checkDocs(root) {
 }
 
 export async function run(args) {
-  const root = process.cwd();
-  const config = loadConfig(root);
+  const root = fileURLToPath(new URL('../../', import.meta.url));
 
   console.log('spec-superflow doctor:\n');
 
@@ -238,17 +237,6 @@ export async function run(args) {
     ['Docs', checkDocs(root)],
   ];
 
-  // Config check
-  const configPath = join(root, 'spec-superflow.config.json');
-  if (existsSync(configPath)) {
-    try {
-      JSON.parse(readFileSync(configPath, 'utf-8'));
-      checks.push(['Config', { pass: true, message: 'valid JSON' }]);
-    } catch (e) {
-      checks.push(['Config', { pass: false, message: `invalid JSON: ${e.message}` }]);
-    }
-  }
-
   let hasFailure = false;
   for (const [name, result] of checks) {
     const icon = result.pass ? '✅' : '⚠️ ';
@@ -259,6 +247,7 @@ export async function run(args) {
   console.log('');
   if (hasFailure) {
     console.log('⚠️  Some checks need attention.');
+    return { exitCode: 1 };
   } else {
     console.log('✅ All checks passed.');
   }

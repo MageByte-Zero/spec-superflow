@@ -6,13 +6,13 @@
   },
   "metadata": {
     "description": "Lean spec workflow plugins and skills for AI coding agents.",
-    "version": "2.1.0"
+    "version": "3.0.0"
   },
   "plugins": [
     {
       "name": "spec-superflow",
-      "description": "Direct or planned execution with evidence-based completion, recovery, and delta spec sync.",
-      "version": "2.1.0",
+      "description": "Opt-in coding skills with recoverable tasks, scoped approvals and evidence-based delivery.",
+      "version": "3.0.0",
       "source": ".",
       "author": {
         "name": "MageByte",
@@ -26,8 +26,6 @@
         "skills",
         "spec-driven-development",
         "tdd",
-        "sdd",
-        "contract-driven",
         "code-review",
         "debugging",
         "spec-sync"

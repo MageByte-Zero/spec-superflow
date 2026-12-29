@@ -65,19 +65,17 @@ describe('SSF recovery command assets', () => {
       assert.match(content, /argument-hint:/);
       assert.match(content, /allowed-tools: Bash\(node:\*\)/);
       assert.ok(content.includes(BUNDLED_RUNTIME_DEFINITION));
-      assert.match(content, new RegExp(`${BUNDLED_RUNTIME.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} ${name}\\b`));
+      assert.match(content, new RegExp(`${BUNDLED_RUNTIME.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} ${name === 'save' ? 'resume' : name}\\b`));
       assert.match(content, /\$ARGUMENTS/);
       assert.doesNotMatch(content, /state set|state transition|active-change|\bcd\s/);
       assertNoCheckoutAbsolutePaths(content);
     });
   }
 
-  it('routes resume blockers through workflow-start without changing state directly', () => {
+  it('recovers facts without forced dispatch', () => {
     const content = read('commands/ssf/resume.md');
-
-    assert.match(content, /change.*blockers.*next_action/s);
-    assert.match(content, /存在 blocker 时停止/);
-    assert.match(content, /workflow-start/);
+    assert.match(content, /交接说明/);
+    assert.doesNotMatch(content, /next_action|workflow-start/);
   });
 
   it('requires an explicit switch target and limits switching to conversation focus', () => {
@@ -87,12 +85,10 @@ describe('SSF recovery command assets', () => {
     assert.match(content, /当前对话.*关注对象/);
   });
 
-  it('asks once for incomplete save input and never invents checkpoint evidence', () => {
+  it('updates only the task document', () => {
     const content = read('commands/ssf/save.md');
-
-    assert.match(content, /提取明确的 change、task 和 next/);
-    assert.match(content, /信息不足时先询问一次/);
-    assert.match(content, /不要编造 verification 或 review 证据/);
+    assert.match(content, /tasks\.md/);
+    assert.doesNotMatch(content, /SSF save/);
   });
 
   it('never expands raw arguments as shell command input', () => {
@@ -148,11 +144,4 @@ describe('SSF recovery command assets', () => {
     }
   });
 
-  it('extracts save fields and quotes each explicit CLI argument', () => {
-    const content = read('commands/ssf/save.md');
-
-    assert.match(content, /提取.*change.*task.*next/s);
-    assert.match(content, new RegExp(`${BUNDLED_RUNTIME.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} save "<change>" --task "<task-id>" --next "<next-step>".*--json`));
-    assert.doesNotMatch(content, /spec-superflow\.mjs" save \$ARGUMENTS/);
-  });
 });

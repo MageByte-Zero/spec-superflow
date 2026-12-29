@@ -2,68 +2,13 @@
 
 Thanks for considering a contribution to `spec-superflow`.
 
-This repository is not just a collection of prompt files. It is a workflow system.
+Read [the overview](README.md) and [the workflow guide](templates/v3.md). Keep the six skills independent. Bounded tasks should need no workflow files, commands or fixed sequence. Put deterministic checks in the bundled CLI and load reference materials only where needed.
 
-Contributions should preserve three core properties:
-
-- spec-first planning
-- guarded handoff through `execution-contract.md`
-- one visible workflow owner
-
-## Contribution Areas
-
-Good contributions include:
-
-- improving skill trigger clarity
-- strengthening workflow guardrails
-- adding or refining templates
-- adding realistic example change sets
-- improving installation or publishing docs
-- clarifying artifact contracts or state transitions
-
-## Before You Change Anything
-
-Read these files first:
-
-- `README.md`
-- `INSTALL.md`
-- `docs/artifact-contract.md`
-- `docs/state-machine.md`
-- `docs/release-checklist.md`
-
-If your change affects workflow behavior, also read:
-
-- `skills/workflow-start/SKILL.md`
-- `skills/contract-builder/SKILL.md`
+Use `npm run build` before `npm test`. Include a focused regression for changed behavior. If you change a runtime asset, update its allowlist, callers and installer tests.
 
 ## Repository Conventions
 
-### 1. Preserve self-contained ownership
-
-Do not turn `spec-superflow` into a runtime wrapper that depends on separately installed OpenSpec or Superpowers packages.
-
-It can learn from those systems, but this repository should remain self-contained.
-
-### 2. Keep planning and execution distinct
-
-Planning artifacts define the change.
-
-`execution-contract.md` is the formal bridge into implementation.
-
-Do not blur these roles.
-
-### 3. Examples must be complete
-
-If you add an example under `docs/examples/<change-name>/`, include:
-
-- `README.md`
-- `proposal.md`
-- `specs/`
-- `design.md`
-- `tasks.md`
-- `execution-contract.md`
-
-### 4. Repository Artifact Boundaries
+### Repository Artifact Boundaries
 
 `docs/examples/` is the public location for complete example change sets.
 The following root-local paths are working artifacts and must remain local and
@@ -75,7 +20,7 @@ uncommitted:
 - `contest-2026/`
 - `scripts/sdd-workspace/`
 
-### 5. Prefer operational wording
+### Prefer operational wording
 
 Skill text should help an agent decide:
 
@@ -101,7 +46,7 @@ Before submitting:
 
 - remove placeholder text like `TODO` or `TBD`
 - verify all markdown links still make sense
-- keep README and README.zh-CN aligned when behavior changes
+- keep README and docs/README_en.md aligned when behavior changes
 - keep example indexes aligned with actual example folders
 - update `CHANGELOG.md` for user-visible repository changes
 - review `docs/release-checklist.md` if the change affects release readiness

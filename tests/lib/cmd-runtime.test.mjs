@@ -27,12 +27,12 @@ function runRuntime(args, options = {}) {
 
 describe('ssf runtime', () => {
   it('reads approved assets from the package root without a plugin-root environment variable', () => {
-    const result = runRuntime(['asset', 'read', 'templates/execution-contract.md'], {
+    const result = runRuntime(['asset', 'read', 'templates/v3.md'], {
       env: { CLAUDE_PLUGIN_ROOT: '', PLUGIN_ROOT: '' },
     });
 
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /# 执行合同/);
+    assert.match(result.stdout, /# Persistent v3 work/);
   });
 
   it('rejects traversal and assets outside the allowlist', () => {
@@ -42,53 +42,8 @@ describe('ssf runtime', () => {
     assert.match(result.stderr, /allowed|allowlist/i);
   });
 
-  it('dispatches infer and guard while preserving their established output', () => {
-    const infer = runRuntime(['infer', '/tmp/ssf-runtime-missing-change']);
-    const guard = runRuntime(['guard', 'check', 'docs/examples/add-dark-mode', 'exploring', 'specifying', '--json']);
-
-    assert.equal(infer.status, 0, infer.stderr);
-    assert.deepEqual(JSON.parse(infer.stdout).mode, 'full');
-    assert.equal(guard.status, 0, guard.stderr);
-    assert.equal(JSON.parse(guard.stdout).pass, true);
-  });
-
-  for (const [name, args] of [
-    ['all required positionals are missing', []],
-    ['from-state and to-state are missing', ['docs/examples/add-dark-mode']],
-    ['to-state is missing', ['docs/examples/add-dark-mode', 'exploring']],
-    ['required positionals are missing with an invalid workflow', ['--workflow', 'invalid']],
-  ]) {
-    it(`reports guard usage with exit code 2 when ${name}`, () => {
-      const result = runRuntime(['guard', 'check', ...args]);
-
-      assert.equal(result.status, 2, result.stderr);
-      assert.match(result.stderr, /Usage: guard\.mjs check <change-dir> <from-state> <to-state>/);
-      assert.match(result.stderr, /\[--workflow <mode>\]/);
-      assert.match(result.stderr, /\[--json\]/);
-      assert.equal(result.stdout, '');
-    });
-  }
-
-  it('reports guard usage with the workflow option for an invalid subcommand', () => {
-    const result = runRuntime(['guard', 'invalid']);
-
-    assert.equal(result.status, 2, result.stderr);
-    assert.match(result.stderr, /Usage: guard\.mjs check <change-dir> <from-state> <to-state>/);
-    assert.match(result.stderr, /\[--workflow <mode>\]/);
-    assert.match(result.stderr, /\[--json\]/);
-    assert.equal(result.stdout, '');
-  });
-
-  it('provides read-only config and rejects config writes', () => {
-    const tempDir = mkdtempSync(join(tmpdir(), 'ssf-runtime-config-'));
-    tempDirs.push(tempDir);
-    const read = runRuntime(['config', '--get', 'execution.inlineThreshold'], { cwd: tempDir });
-    const write = runRuntime(['config', '--set', 'execution.inlineThreshold=99'], { cwd: tempDir });
-
-    assert.equal(read.status, 0, read.stderr);
-    assert.equal(read.stdout.trim(), '3');
-    assert.equal(write.status, 2);
-    assert.match(write.stderr, /read-only|--set/i);
+it('does not dispatch mode, guard or configuration commands', () => {
+    for (const cmd of ['infer', 'guard', 'config']) assert.equal(runRuntime([cmd]).status, 2);
   });
 
   it('uses the existing update-check result without requiring a global ssf command', { skip: process.platform === 'win32' && 'POSIX-only npm shim' }, () => {

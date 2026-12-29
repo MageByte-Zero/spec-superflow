@@ -26,11 +26,10 @@ export const SpecSuperflowPlugin = async (_opts) => {
       // Skill discovery handles explicit requests. Ordinary sessions need no reminder.
       const directory = _opts?.directory;
       if (!directory) return;
-      let state;
-      try { state = fs.readFileSync(path.join(directory, '.spec-superflow.yaml'), 'utf8'); } catch { return; }
-      if (!/^state:\s*(exploring|specifying|bridging|approved-for-build|executing|debugging)\s*$/m.test(state)) return;
+      if (!fs.existsSync(path.join(directory, '.ssf.json'))) return;
+
       const bootstrap = 'Active spec-superflow change detected. Use workflow-start only when the user asks to continue this change.';
-      if (!bootstrap || !output.messages.length) return;
+      if (!output.messages.length) return;
       const firstUser = output.messages.find(m => m.info.role === 'user');
       if (!firstUser || !firstUser.parts.length) return;
       if (firstUser.parts.some(p => p.type === 'text' && p.text === bootstrap)) return;

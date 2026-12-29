@@ -1,6 +1,17 @@
+/.idea/
+/.vscode/
+/.cursor/
+/CLAUDE.md
+/.env*
+/specs/
+/tests/
 /changes/
 /.superpowers/
 /docs/superpowers/
 /docs/reviews/
+/docs/examples/
+/docs/releases/
+/docs/showcase.html
+/docs/skill-rename-v0.8.0.md
 /contest-2026/
 /scripts/sdd-workspace/

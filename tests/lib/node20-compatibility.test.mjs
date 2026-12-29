@@ -60,7 +60,7 @@ describe('Node 20 compatibility contract', () => {
     assert.match(build, /run: node scripts\/check-version-consistency\.mjs/);
     assert.match(build, /node scripts\/spec-superflow\.mjs doctor/);
     assert.match(build, /node scripts\/spec-superflow\.mjs --version/);
-    assert.match(build, /config --get execution\.inlineThreshold/);
+    assert.match(build, /runtime asset read templates\/v3\.md/);
     assert.match(release, /node-version: 22\n          registry-url:/);
   });
 

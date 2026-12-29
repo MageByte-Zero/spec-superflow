@@ -49,14 +49,14 @@ describe('cmd-install-codebuddy', () => {
       mkdirSync(join(skillsDir, name), { recursive: true });
       // workflow-start carries an npx invocation so the install rewrite is exercised.
       const body = name === 'workflow-start'
-        ? `---\nname: ${name}\n---\nRun \`npx --yes --package spec-superflow@0.12.1 ssf state init <change-dir>\`\n`
+        ? `---\nname: ${name}\n---\nRun \`npx --yes --package spec-superflow@0.12.1 ssf init <change-dir>\`\n`
         : `---\nname: ${name}\n---\n`;
       writeFileSync(join(skillsDir, name, 'SKILL.md'), body);
     }
     for (const command of commands) {
       const commandFile = join(pluginRoot, 'commands', 'ssf', `${command}.md`);
       mkdirSync(join(commandFile, '..'), { recursive: true });
-      writeFileSync(commandFile, `---\n\ndescription: ${command} command\nargument-hint: "<change>"\nallowed-tools: Bash(ssf:*)\n---\n\nRun \`ssf ${command} --json "$ARGUMENTS"\` and report.\n`);
+      writeFileSync(commandFile, `---\n\ndescription: ${command} command\nargument-hint: "<change>"\nallowed-tools: Bash(ssf:*)\n---\n\nRun \`ssf ${command === 'save' ? 'resume' : command} --json "$ARGUMENTS"\` and report.\n`);
     }
     writeFileSync(join(pluginRoot, 'package.json'), JSON.stringify({ version: '0.12.1' }));
     // A scripts/ dir so RUNTIME_DIRS copy has at least one file.
@@ -99,7 +99,7 @@ describe('cmd-install-codebuddy', () => {
     const phaseGuard = readFileSync(join(configDir, 'rules', 'phase-guard.md'), 'utf-8');
     assert.match(phaseGuard, /^---\nalwaysApply: false\n---/);
     assert.match(phaseGuard, /opt-in/i);
-    assert.match(phaseGuard, /\.spec-superflow\.yaml/);
+    assert.match(phaseGuard, /\.ssf\.json/);
     assert.doesNotMatch(phaseGuard, /所有工作必须/);
 
     // user-level hooks.json must NOT be written (CodeBuddy does not load it)
@@ -173,7 +173,7 @@ describe('cmd-install-codebuddy', () => {
       assert.doesNotMatch(content, /npx --yes --package spec-superflow@\d+\.\d+\.\d+ ssf/);
       // replaced by node calling the deployed spec-superflow.mjs runtime, then the subcommand
       assert.match(content, /node .+spec-superflow[\\/]+scripts[\\/]+spec-superflow\.mjs/);
-      assert.match(content, new RegExp(`${name} --json`));
+      assert.match(content, new RegExp(`${name === 'save' ? 'resume' : name} --json`));
       // allowed-tools switched from npx to node
       assert.match(content, /allowed-tools: Bash\(node:\*\)/);
       assert.doesNotMatch(content, /Bash\((?:npx|ssf):\*\)/);
@@ -195,13 +195,13 @@ describe('cmd-install-codebuddy', () => {
     // Real skill sources use a bare `ssf <subcommand>` (no npx); the deployed
     // skill must not depend on a globally linked `ssf` (e.g. under --no-path).
     writeFileSync(join(pluginRoot, 'skills', 'workflow-start', 'SKILL.md'),
-      '---\nname: workflow-start\n---\nRun `ssf state init <change-dir>`.\n');
+      '---\nname: workflow-start\n---\nRun `ssf init <change-dir>`.\n');
     const configDir = join(tempDir, 'cb');
     await installCodeBuddy({ pluginRoot, configDir, applyPath: noopApplyPath });
     const skillMd = readFileSync(join(configDir, 'skills', 'workflow-start', 'SKILL.md'), 'utf-8');
-    assert.doesNotMatch(skillMd, /\bssf state init\b/);
+    assert.doesNotMatch(skillMd, /\bssf init\b/);
     assert.match(skillMd, /node .+spec-superflow[\\/]+scripts[\\/]+spec-superflow\.mjs/);
-    assert.match(skillMd, /state init/);
+    assert.match(skillMd, /init/);
   });
 
   it('preserves existing settings.json fields and non-ssf SessionStart hooks', async () => {
@@ -297,7 +297,7 @@ describe('hooks/session-start output format', () => {
   it('outputs hookSpecificOutput for active CodeBuddy state', t => {
     const project = mkdtempSync(join(tmpdir(), 'ssf-hook-codebuddy-'));
     t.after(() => rmSync(project, { recursive: true, force: true }));
-    writeFileSync(join(project, '.spec-superflow.yaml'), 'state: executing\n');
+    writeFileSync(join(project, '.ssf.json'), '{"version":3}\n');
     const out = execFileSync('bash', [scriptPath], {
       cwd: project,
       env: { ...process.env, CODEBUDDY_PROJECT_DIR: project, PWD: project },
@@ -310,7 +310,7 @@ describe('hooks/session-start output format', () => {
   it('falls back to top-level additionalContext for active generic state', t => {
     const project = mkdtempSync(join(tmpdir(), 'ssf-hook-generic-'));
     t.after(() => rmSync(project, { recursive: true, force: true }));
-    writeFileSync(join(project, '.spec-superflow.yaml'), 'state: executing\n');
+    writeFileSync(join(project, '.ssf.json'), '{"version":3}\n');
     const { PATH = '' } = process.env;
     const out = execFileSync('bash', [scriptPath], {
       cwd: project,
@@ -421,8 +421,8 @@ describe('cmd-uninstall-codebuddy', () => {
     assert.ok(existsSync(ssfCommandsDir), 'commands/ssf dir preserved (non-empty)');
   });
 
-  it('removes all 9 spec-superflow skill directories on uninstall', async () => {
-    const allSkills = ['workflow-start','build-executor','code-reviewer','contract-builder','need-explorer','release-archivist','spec-merger','spec-writer','bug-investigator'];
+  it('removes all 6 spec-superflow skill directories on uninstall', async () => {
+    const allSkills = ['workflow-start','code-reviewer','need-explorer','spec-merger','spec-writer','bug-investigator'];
     const pluginRoot = makePluginRoot({ skills: allSkills });
     const configDir = join(tempDir, 'cb');
     await installCodeBuddy({ pluginRoot, configDir, applyPath: noopApplyPath });

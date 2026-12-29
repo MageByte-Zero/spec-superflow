@@ -1,2 +1,3 @@
-# spec-superflow v2.1.0 | opt-in
-仅当用户明确要求 spec-superflow，或用户要求继续的活动 change 含 `.spec-superflow.yaml` 时进入 `workflow-start`。普通任务不应用本工作流；proposal、spec、design、tasks、contract 等通用文件不是触发信号。
+# spec-superflow v3.0.0 | opt-in
+
+仅在用户明确要求 spec-superflow 或要求继续含 `.ssf.json` 的变更时启用。按需直接调用专业技能，通用请求、实施、交付和恢复使用 `workflow-start`。普通项目文件不触发工作流。
