@@ -1,6 +1,7 @@
 name: CI/CD
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     tags: ['v*']
@@ -11,7 +12,7 @@ jobs:
   build-and-test:
     name: Build & Test
     runs-on: ${{ matrix.os }}
-    if: "!startsWith(github.ref, 'refs/tags/')"
+    if: "github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/')"
     strategy:
       fail-fast: false
       matrix:
@@ -40,7 +41,7 @@ jobs:
   platform-install-smoke:
     name: Platform Install Smoke (9 platforms)
     runs-on: ubuntu-latest
-    if: "!startsWith(github.ref, 'refs/tags/')"
+    if: "github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/')"
     strategy:
       matrix:
         node-version: [20, 22]
@@ -89,7 +90,7 @@ jobs:
   codebuddy-install-smoke:
     name: CodeBuddy Install Smoke (Windows shims)
     runs-on: windows-latest
-    if: "!startsWith(github.ref, 'refs/tags/')"
+    if: "github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/')"
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -125,10 +126,33 @@ jobs:
           Remove-Item -Recurse -Force $cb_tmp
           Write-Host "OK codebuddy (windows) — Windows shims generated and executable"
 
+  verify-npm:
+    name: Verify npm trusted publishing
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Confirm npm accepted the GitHub identity without publishing
+        shell: bash
+        run: |
+          # Avoid the duplicate-version check in this disposable checkout.
+          npm pkg set version="0.0.0-oidc.$GITHUB_RUN_ID"
+          # npm can exit successfully on an unauthenticated dry run.
+          npm publish --dry-run --ignore-scripts --tag oidc-check --access public --loglevel=verbose 2>&1 |
+            grep -F 'oidc Successfully retrieved and set token'
+
   release:
     name: Release
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
     permissions:
       contents: write
       id-token: write
@@ -136,14 +160,15 @@ jobs:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 22
-          registry-url: https://registry.npmjs.org
+          node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run build
       - run: npm test
       - name: Check version consistency
         run: node scripts/check-version-consistency.mjs
+      - name: Check release tag against package version
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
       - name: Check marketplace sync (advisory)
         continue-on-error: true
         env:
@@ -158,8 +183,8 @@ jobs:
       - name: Create GitHub Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "$GITHUB_REF_NAME" --generate-notes
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null ||
+            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
       - name: Publish to npm
         run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

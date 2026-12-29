@@ -64,7 +64,7 @@ Load only the relevant skill. Use workflow-start for implementation, delivery, r
 
 - **Push/PR to `main`**: Build + test on a Node 20/22 matrix + Plugin Scanner
 - **Tag push `v*`**: Build + test → `gh release create` → `npm publish --provenance --access public`
-- Release requires `NPM_TOKEN` secret and `id-token: write` permission for provenance
+- npm trusts `MageByte-Zero/spec-superflow` workflow `ci.yml` via OIDC. Use Node 24 and `id-token: write` without a stored npm token. Manual dispatch on main verifies authentication only.
 
 ## Testing
 

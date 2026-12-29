@@ -61,7 +61,27 @@ describe('Node 20 compatibility contract', () => {
     assert.match(build, /node scripts\/spec-superflow\.mjs doctor/);
     assert.match(build, /node scripts\/spec-superflow\.mjs --version/);
     assert.match(build, /runtime asset read templates\/v3\.md/);
-    assert.match(release, /node-version: 22\n          registry-url:/);
+    assert.match(release, /node-version: 24\b/);
+  });
+
+  it('uses OIDC for tag pushes and only rehearses authentication on manual runs', () => {
+    const ci = read('.github/workflows/ci.yml');
+    const probe = ciJob(ci, 'verify-npm', 'release');
+    const release = ciJob(ci, 'release');
+    assert.match(ci, /\n  workflow_dispatch:/);
+    for (const job of [probe, release]) {
+      assert.match(job, /id-token: write/);
+      assert.match(job, /node-version: 24\b/);
+      assert.doesNotMatch(job, /NPM_TOKEN|NODE_AUTH_TOKEN|registry-url:/);
+    }
+    assert.match(probe, /github.event_name == 'workflow_dispatch' && github.ref == 'refs\/heads\/main'/);
+    assert.match(probe, /npm publish --dry-run/);
+    assert.match(probe, /oidc Successfully retrieved and set token/);
+    assert.doesNotMatch(probe, /contents: write|gh release create|npm publish (?!--dry-run)/);
+    assert.match(release, /startsWith\(github.ref, 'refs\/tags\/v'\) && github.event_name == 'push'/);
+    assert.match(release, /test "\$GITHUB_REF_NAME" = "v\$\(node -p/);
+    assert.match(release, /npm publish --provenance --access public/);
+    assert.match(release, /gh release view .*\|\|/);
   });
 
   it('keeps project guidance aligned with the Node 20 test command', () => {
