@@ -7,7 +7,7 @@
 //   ├── .codebuddy-plugin/plugin.json   ← manifest (name, version, skills[])
 //   ├── skills/<skill-name>/SKILL.md    ← skills with ${CLAUDE_PLUGIN_ROOT} rewritten
 //   ├── rules/phase-guard.md            ← phase-guard rule (auto-included)
-//   ├── scripts/  docs/  templates/     ← runtime deps (${CLAUDE_PLUGIN_ROOT})
+//   ├── scripts/  templates/     ← runtime deps (${CLAUDE_PLUGIN_ROOT})
 //   ├── dist/  hooks/                   ← (continued)
 //
 // enabledPlugins key in ~/.workbuddy/settings.json: `<plugin-name>@<marketplace>`
@@ -35,7 +35,7 @@ const DEFAULT_MARKETPLACE = 'cb_teams_marketplace';
 const PLUGIN_NAME = 'spec-superflow';
 const GITHUB_REPO = 'MageByte-Zero/spec-superflow';
 const GITHUB_API_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
-const RUNTIME_DIRS = ['scripts', 'docs', 'templates', 'dist', 'hooks'];
+const RUNTIME_DIRS = ['scripts', 'templates', 'dist', 'hooks'];
 const CANONICAL_COMMAND_NAMES = ['ssf:resume', 'ssf:save', 'ssf:switch'];
 const CANONICAL_COMMAND_FILES = ['resume.md', 'save.md', 'switch.md'];
 
@@ -330,7 +330,7 @@ async function installWorkBuddy({ pluginRoot, homeDir, marketplaceName, plan, lo
   }
   ensureDir(targetPluginDir);
 
-  // 1. Copy runtime dependencies (scripts/docs/templates/dist/hooks).
+  // 1. Copy runtime dependencies (scripts/templates/dist/hooks).
   logger.log('📋 Copying runtime dependencies...');
   for (const dir of RUNTIME_DIRS) {
     const src = join(installPlan.pluginRoot, dir);

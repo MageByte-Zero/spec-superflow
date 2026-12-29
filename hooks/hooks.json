@@ -1,5 +1,5 @@
 {
-  "description": "spec-superflow session start hook - injects workflow-start as session context",
+  "description": "Offer a recovery pointer only inside an active spec-superflow change",
   "hooks": {
     "SessionStart": [
       {

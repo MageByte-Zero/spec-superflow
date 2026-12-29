@@ -19,7 +19,7 @@ describe('marketplace release documentation', () => {
   });
 
   it('uses the current release tag for direct Codex marketplace installation', () => {
-    for (const text of [read('README.md'), read('INSTALL.md')]) {
+    for (const text of [read('README.md'), read('docs/README_en.md'), read('INSTALL.md')]) {
       assert.match(text, new RegExp(`codex plugin marketplace add MageByte-Zero/spec-superflow --ref v${currentVersion.replaceAll('.', '\\.')}`));
     }
   });
@@ -38,7 +38,8 @@ describe('marketplace release documentation', () => {
     const readme = read('README.md');
     const checklist = read('docs/release-checklist.md');
     assert.match(readme, new RegExp(`v${currentVersion.replaceAll('.', '\\.')}`));
-    assert.match(readme, /`direct` 或 `planned`/);
+    assert.match(readme, /ssf init changes\/limit --tasks/);
+    assert.doesNotMatch(readme, /workflow start|workflow complete|contract-builder|ssf:v3/);
     assert.match(checklist, /AI Agent Marketplace Delivery/);
     assert.match(checklist, /verify-marketplace-release/);
     assert.match(checklist, /同步 PR/);

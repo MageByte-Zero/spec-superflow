@@ -1,7 +1,7 @@
 {
   "name": "spec-superflow",
-  "version": "2.1.0",
-  "description": "Lean spec workflow with direct or planned execution and evidence-based completion.",
+  "version": "3.0.0",
+  "description": "Opt-in coding skills with recoverable tasks, scoped approvals and evidence-based delivery.",
   "source": "./",
   "author": {
     "name": "MageByte",
@@ -15,8 +15,6 @@
     "skills",
     "spec-driven-development",
     "tdd",
-    "sdd",
-    "contract-driven",
     "code-review",
     "debugging",
     "spec-sync",

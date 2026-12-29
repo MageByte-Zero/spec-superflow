@@ -32,7 +32,7 @@ jobs:
         run: |
           node scripts/spec-superflow.mjs doctor
           node scripts/spec-superflow.mjs --version
-          node scripts/spec-superflow.mjs config --get execution.inlineThreshold
+          node scripts/spec-superflow.mjs runtime asset read templates/v3.md
       - name: Token efficiency lint (warning only)
         run: node scripts/lint/lint-skills.mjs --include token
         continue-on-error: true
@@ -60,21 +60,21 @@ jobs:
             ( cd "$tmp" && node "$GITHUB_WORKSPACE/scripts/install-$id.mjs" --local "$GITHUB_WORKSPACE" > /dev/null )
             [ -d "$tmp/${SKILLS[$id]}" ] || { echo "FAIL $id: skills dir missing"; exit 1; }
             count="$(ls "$tmp/${SKILLS[$id]}" | wc -l | tr -d ' ')"
-            [ "$count" -ge 9 ] || { echo "FAIL $id: only $count skills (expected 9)"; exit 1; }
+            [ "$count" -eq 6 ] || { echo "FAIL $id: only $count skills (expected 6)"; exit 1; }
             if [ -n "${RULES[$id]:-}" ]; then
               [ -f "$tmp/${RULES[$id]}" ] || { echo "FAIL $id: phase-guard rule missing"; exit 1; }
             fi
-            echo "OK $id — 9 skills, rule=${RULES[$id]:-none}"
+            echo "OK $id — 6 skills, rule=${RULES[$id]:-none}"
           done
           # CodeBuddy deploys to a user-level config dir via --config-dir (not the
           # project-level layout used by the 8 installers above). Verify the
           # settings.json SessionStart contract, the command adapter rewrite, and
           # the phase-guard alwaysApply:false frontmatter.
           cb_tmp="$(mktemp -d)"
-          node "$GITHUB_WORKSPACE/scripts/install-codebuddy.mjs" --local "$GITHUB_WORKSPACE" --config-dir "$cb_tmp" > /dev/null
+          node "$GITHUB_WORKSPACE/scripts/install-codebuddy.mjs" --local "$GITHUB_WORKSPACE" --config-dir "$cb_tmp" --no-path > /dev/null
           [ -d "$cb_tmp/skills" ] || { echo "FAIL codebuddy: skills dir missing"; exit 1; }
           cb_count="$(ls "$cb_tmp/skills" | wc -l | tr -d ' ')"
-          [ "$cb_count" -ge 9 ] || { echo "FAIL codebuddy: only $cb_count skills (expected 9)"; exit 1; }
+          [ "$cb_count" -eq 6 ] || { echo "FAIL codebuddy: only $cb_count skills (expected 6)"; exit 1; }
           [ -d "$cb_tmp/commands/ssf" ] || { echo "FAIL codebuddy: commands/ssf missing"; exit 1; }
           [ -f "$cb_tmp/rules/phase-guard.md" ] || { echo "FAIL codebuddy: phase-guard missing"; exit 1; }
           [ -f "$cb_tmp/settings.json" ] || { echo "FAIL codebuddy: settings.json missing"; exit 1; }
@@ -83,7 +83,7 @@ jobs:
           ! grep -q 'npx --yes --package spec-superflow@' "$cb_tmp/commands/ssf/resume.md" || { echo "FAIL codebuddy: resume.md still uses npx"; exit 1; }
           grep -q 'Bash(node:\*)' "$cb_tmp/commands/ssf/resume.md" || { echo "FAIL codebuddy: resume.md allowed-tools not rewritten to node"; exit 1; }
           rm -rf "$cb_tmp"
-          echo "OK codebuddy — 9 skills, settings.json SessionStart, commands rewritten, phase-guard scoped"
+          echo "OK codebuddy — 6 skills, settings.json SessionStart, commands rewritten, phase-guard scoped"
           echo "All 9 platform installers passed smoke test."
 
   codebuddy-install-smoke:

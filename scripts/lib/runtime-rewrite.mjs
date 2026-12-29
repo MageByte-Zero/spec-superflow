@@ -7,30 +7,8 @@
 import { join } from 'node:path';
 import { shellQuote } from './shell-quote.mjs';
 
-// All `ssf` subcommands that a deployed skill/command may invoke. Must stay in
-// sync with scripts/spec-superflow.mjs COMMANDS. `debug` is required because
-// bug-investigator uses `ssf debug attempt ...`.
 export const SSF_SUBCOMMANDS = [
-  'audit',
-  'checkpoint',
-  'config',
-  'debug',
-  'doctor',
-  'execution',
-  'finish',
-  'handoff',
-  'inject',
-  'isolate',
-  'list',
-  'resume',
-  'runtime',
-  'save',
-  'state',
-  'switch',
-  'sync',
-  'validate',
-  'version',
-  'workflow',
+  'doctor', 'init', 'list', 'resume', 'runtime', 'switch', 'sync', 'validate', 'version', 'workflow',
 ];
 
 /**

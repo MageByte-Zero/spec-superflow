@@ -4,7 +4,7 @@
 // Mirrors the proven logic of scripts/install-cursor.mjs, parameterized by a
 // PlatformConfig from ./platforms.mjs. For each platform it:
 //   1. Resolves the plugin source (latest GitHub release or --local <path>).
-//   2. Copies RUNTIME_DIRS (scripts/docs/templates/dist/hooks) to
+//   2. Copies RUNTIME_DIRS (scripts/templates/dist/hooks) to
 //      <skillsDir>/spec-superflow/ so local runtime commands resolve.
 //   3. Copies skills/ to <skillsDir>/skills/ with portable package commands
 //      rewritten to the bundled runtime.
@@ -32,7 +32,7 @@ const GITHUB_REPO = 'MageByte-Zero/spec-superflow';
 const GITHUB_API_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 
 // Directories needed by local installer-rewritten runtime commands.
-const RUNTIME_DIRS = ['scripts', 'docs', 'templates', 'dist', 'hooks'];
+const RUNTIME_DIRS = ['scripts', 'templates', 'dist', 'hooks'];
 
 function ensureDir(dir) {
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
@@ -68,21 +68,8 @@ async function copyDir(src, dst) {
   return entries.length;
 }
 
-/**
- * Copy skills to target, retaining legacy root replacement and rewriting the
- * portable package command to the target's bundled runtime.
- */
-async function copySkillsWithRoot(sourceSkills, targetSkills, pluginRootAbs) {
-  // Clean old skill directories before copying.
-  if (existsSync(targetSkills)) {
-    const oldEntries = readdirSync(targetSkills).filter(name => {
-      const full = join(targetSkills, name);
-      try { return statSync(full).isDirectory(); } catch { return false; }
-    });
-    for (const name of oldEntries) {
-      rmSync(join(targetSkills, name), { recursive: true, force: true });
-    }
-  }
+// This directory is shared with other plugins.
+export async function copySkillsWithRoot(sourceSkills, targetSkills, pluginRootAbs) {
   ensureDir(targetSkills);
   const entries = readdirSync(sourceSkills).filter(name => {
     const full = join(sourceSkills, name);
@@ -105,7 +92,7 @@ async function copySkillsWithRoot(sourceSkills, targetSkills, pluginRootAbs) {
     await cp(src, dst, { recursive: true, force: true });
     rewriteRoot(join(dst, 'SKILL.md'));
     // Also fix sub-prompt / reference markdown files in the skill dir.
-    for (const sub of readdirSync(dst).filter(f => f.endsWith('.md') && f !== 'SKILL.md')) {
+    for (const sub of readdirSync(src).filter(f => f.endsWith('.md') && f !== 'SKILL.md')) {
       rewriteRoot(join(dst, sub));
     }
   }

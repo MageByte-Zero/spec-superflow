@@ -3,17 +3,17 @@
 //
 // Copies the full plugin tree (skills + scripts + docs + templates + dist + hooks)
 // to .zcode/spec-superflow/ so that skill instructions referencing
-// ${CLAUDE_PLUGIN_ROOT}/scripts/... and ${CLAUDE_PLUGIN_ROOT}/docs/... resolve
+// ${CLAUDE_PLUGIN_ROOT}/scripts/... and ${CLAUDE_PLUGIN_ROOT}/templates/... resolve
 // correctly. Also copies skills to .zcode/skills/ (where ZCODE reads them).
 //
 // Defaults to the latest GitHub release; use --local <path> to deploy from a local repo.
-import { existsSync, mkdirSync, readdirSync, statSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, statSync, rmSync } from 'node:fs';
 import { cp, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
-import { rewriteRuntime } from './lib/runtime-rewrite.mjs';
+import { copySkillsWithRoot } from './lib/install.mjs';
 import { cloneRelease } from './lib/release-source.mjs';
 import { createPhaseGuardContent } from './lib/phase-guard-content.mjs';
 
@@ -25,7 +25,7 @@ const GITHUB_REPO = 'MageByte-Zero/spec-superflow';
 const GITHUB_API_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 
 // Directories needed by local installer-rewritten runtime commands.
-const RUNTIME_DIRS = ['scripts', 'docs', 'templates', 'dist', 'hooks'];
+const RUNTIME_DIRS = ['scripts', 'templates', 'dist', 'hooks'];
 
 function ensureDir(dir) {
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
@@ -60,58 +60,6 @@ async function copyDir(src, dst) {
       await cp(srcPath, dstPath, { force: true });
     }
   }
-  return entries.length;
-}
-
-/**
- * Copy skills to target, replacing ${CLAUDE_PLUGIN_ROOT} with the actual
- * plugin root path so skill instructions work in ZCODE's environment.
- */
-async function copySkillsWithRoot(sourceSkills, targetSkills, pluginRootAbs) {
-  // Clean old skill directories before copying
-  if (existsSync(targetSkills)) {
-    const oldEntries = readdirSync(targetSkills).filter(name => {
-      const full = join(targetSkills, name);
-      try { return statSync(full).isDirectory(); } catch { return false; }
-    });
-    for (const name of oldEntries) {
-      rmSync(join(targetSkills, name), { recursive: true, force: true });
-    }
-  }
-  ensureDir(targetSkills);
-  const entries = readdirSync(sourceSkills).filter(name => {
-    const full = join(sourceSkills, name);
-    try { return statSync(full).isDirectory(); } catch { return false; }
-  });
-
-  for (const name of entries) {
-    const src = join(sourceSkills, name);
-    const dst = join(targetSkills, name);
-    await cp(src, dst, { recursive: true, force: true });
-
-    // Replace ${CLAUDE_PLUGIN_ROOT} with the absolute path so commands work
-    const skillMd = join(dst, 'SKILL.md');
-    if (existsSync(skillMd)) {
-      let content = readFileSync(skillMd, 'utf-8');
-      if (content.includes('${CLAUDE_PLUGIN_ROOT}')) {
-        content = content.replace(/\$\{CLAUDE_PLUGIN_ROOT\}/g, pluginRootAbs);
-      }
-      content = rewriteRuntime(content, pluginRootAbs);
-      writeFileSync(skillMd, content, 'utf-8');
-    }
-    // Also fix sub-prompt files (implementer-prompt.md, etc.)
-    const subFiles = readdirSync(dst).filter(f => f.endsWith('.md') && f !== 'SKILL.md');
-    for (const sub of subFiles) {
-      const subPath = join(dst, sub);
-      let content = readFileSync(subPath, 'utf-8');
-      if (content.includes('${CLAUDE_PLUGIN_ROOT}')) {
-        content = content.replace(/\$\{CLAUDE_PLUGIN_ROOT\}/g, pluginRootAbs);
-      }
-      content = rewriteRuntime(content, pluginRootAbs);
-      writeFileSync(subPath, content, 'utf-8');
-    }
-  }
-
   return entries.length;
 }
 

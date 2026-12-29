@@ -24,11 +24,11 @@ function walk(dir, results = []) {
   return results;
 }
 
-export function findCanonicalSpecFiles(changeDir) {
+export function findCanonicalSpecFiles(changeDir, files) {
   const root = specsDir(changeDir);
   if (!fs.existsSync(root)) return [];
 
-  return walk(root)
+  return (files ?? walk(root))
     .filter(file => {
       if (path.basename(file) !== 'spec.md') return false;
       const rel = path.relative(root, file).split(path.sep);
@@ -60,11 +60,11 @@ export function findInvalidSpecFiles(changeDir) {
   return invalid.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-export function findNestedSpecDiagnostics(changeDir) {
+export function findNestedSpecDiagnostics(changeDir, files) {
   const root = specsDir(changeDir);
   if (!fs.existsSync(root)) return [];
 
-  return walk(root)
+  return (files ?? walk(root))
     .filter(file => {
       if (path.basename(file) !== 'spec.md') return false;
       const rel = path.relative(root, file).split(path.sep);
@@ -88,8 +88,9 @@ export function formatNestedSpecDiagnostic(diagnostic) {
 
 export function validateSpecPathLayout(changeDir, options = {}) {
   const requireSpecs = options.requireSpecs === true;
-  const specFiles = findCanonicalSpecFiles(changeDir);
-  const diagnostics = findNestedSpecDiagnostics(changeDir);
+  const files = walk(specsDir(changeDir));
+  const specFiles = findCanonicalSpecFiles(changeDir, files);
+  const diagnostics = findNestedSpecDiagnostics(changeDir, files);
   const failures = [
     ...findInvalidSpecFiles(changeDir).map(formatSpecPathFailure),
     ...diagnostics.map(formatNestedSpecDiagnostic),

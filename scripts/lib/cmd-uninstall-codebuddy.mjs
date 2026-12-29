@@ -7,7 +7,7 @@
 //   - ~/.codebuddy/spec-superflow/ (runtime deps)
 //   - ~/.codebuddy/commands/ssf/ (recovery command adapters)
 //   - ~/.codebuddy/rules/phase-guard.md (leaves other rules untouched)
-//   - The 9 spec-superflow skill directories under ~/.codebuddy/skills/
+//   - The 6 spec-superflow skill directories under ~/.codebuddy/skills/
 //
 // Other skills, rules, hooks, and settings entries are preserved. Supports
 // --dry-run to preview, --config-dir to target a non-default data directory.
@@ -21,16 +21,13 @@ import { applyPathEntry } from './path-shim.mjs';
 
 const PLUGIN_NAME = 'spec-superflow';
 
-// The 9 spec-superflow skills installed into ~/.codebuddy/skills/. Only these
+// The 6 spec-superflow skills installed into ~/.codebuddy/skills/. Only these
 // are removed; unrelated skills in the shared directory are preserved. Keep in
 // sync with the skills/ directory in the spec-superflow source repo.
 const SPEC_SUPERFLOW_SKILLS = [
   'workflow-start',
-  'build-executor',
   'code-reviewer',
-  'contract-builder',
   'need-explorer',
-  'release-archivist',
   'spec-merger',
   'spec-writer',
   'bug-investigator',
@@ -163,7 +160,7 @@ export async function uninstallCodeBuddy({ configDir, applyPath = applyPathEntry
     removed.push(plan.targetPhaseGuard);
   }
 
-  // 6. Remove the 9 spec-superflow skill directories (other skills untouched).
+  // 6. Remove the 6 spec-superflow skill directories (other skills untouched).
   if (existsSync(plan.targetSkills)) {
     for (const name of SPEC_SUPERFLOW_SKILLS) {
       const dir = join(plan.targetSkills, name);

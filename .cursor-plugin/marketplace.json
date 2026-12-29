@@ -5,13 +5,13 @@
   },
   "metadata": {
     "description": "Lean spec workflow plugin marketplace for Cursor",
-    "version": "2.1.0"
+    "version": "3.0.0"
   },
   "plugins": [
     {
       "name": "spec-superflow",
       "source": ".",
-      "description": "Direct or planned execution with evidence-based completion and optional delegation."
+      "description": "Opt-in coding skills with recoverable tasks, scoped approvals and evidence-based delivery."
     }
   ]
 }

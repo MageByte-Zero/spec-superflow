@@ -24,7 +24,13 @@ describe('raw-package runtime smoke', () => {
     const tempRoot = mkdtempSync(join(tmpdir(), 'ssf-raw-mode-'));
     try {
       const packJson = run('npm', ['pack', '--json', '--pack-destination', tempRoot], { cwd: ROOT });
-      const [{ filename }] = JSON.parse(packJson);
+      const [{ filename, files }] = JSON.parse(packJson);
+      const paths = files.map(file => file.path);
+      assert.deepEqual(paths.filter(path => /^(?:\.idea|\.vscode|changes|specs|tests|docs\/(?:reviews|releases))\//.test(path)), []);
+      assert.equal(paths.filter(path => /^skills\/[^/]+\/SKILL\.md$/.test(path)).length, 6);
+      for (const asset of ['v3', 'architecture', 'writing-good-tests', 'spec']) {
+        assert.ok(paths.includes(`templates/${asset}.md`), `missing ${asset} guide`);
+      }
       const env = { ...process.env };
       delete env.CLAUDE_PLUGIN_ROOT;
       delete env.PLUGIN_ROOT;
@@ -32,10 +38,10 @@ describe('raw-package runtime smoke', () => {
 
       const output = run('npx', [
         '--yes', '--package', join(tempRoot, filename), 'ssf',
-        'runtime', 'asset', 'read', 'docs/state-machine.md',
+        'runtime', 'asset', 'read', 'templates/v3.md',
       ], { cwd: tempRoot, env });
 
-      assert.match(output, /State Machine/);
+      assert.match(output, /Persistent v3 work/);
     } finally {
       rmSync(tempRoot, { recursive: true, force: true });
     }

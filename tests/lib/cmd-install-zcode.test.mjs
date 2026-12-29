@@ -31,17 +31,17 @@ describe('BUG/#29: install-zcode deploys skills', () => {
     assert.equal(existsSync(guardPath), true, 'phase guard should be written');
     const guard = readFileSync(guardPath, 'utf-8');
     assert.match(guard, /opt-in/i);
-    assert.match(guard, /\.spec-superflow\.yaml/);
+    assert.match(guard, /\.ssf\.json/);
     assert.doesNotMatch(guard, /所有工作必须/);
   });
 
-  it('SHALL give contract-builder the portable execution-contract asset command', () => {
+  it('SHALL give spec-writer the portable architecture asset command', () => {
     execSync(`node ${CLI} install-zcode --local "${ROOT}"`, { cwd, stdio: 'pipe', timeout: 60000 });
 
-    const templatePath = join(cwd, '.zcode', 'spec-superflow', 'templates', 'execution-contract.md');
-    const contractBuilder = readFileSync(join(cwd, '.zcode', 'skills', 'contract-builder', 'SKILL.md'), 'utf-8');
+    const templatePath = join(cwd, '.zcode', 'spec-superflow', 'templates', 'architecture.md');
+    const specWriter = readFileSync(join(cwd, '.zcode', 'skills', 'spec-writer', 'SKILL.md'), 'utf-8');
 
     assert.equal(existsSync(templatePath), true, 'deployed template should exist');
-    assert.match(contractBuilder, /runtime asset read templates\/execution-contract\.md/);
+    assert.match(specWriter, /runtime asset read templates\/architecture\.md/);
   });
 });

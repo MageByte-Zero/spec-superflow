@@ -2,7 +2,6 @@ import { cpSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { ASSETS } from './cmd-runtime.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -22,12 +21,6 @@ export function run(args, io = { stdout: process.stdout, stderr: process.stderr 
         recursive: true,
         filter: source => source !== join(ROOT, 'scripts', 'sdd-workspace'),
       });
-    }
-    // Carry runtime references without exporting unrelated local documentation.
-    for (const asset of ASSETS) {
-      if (!asset.startsWith('docs/')) continue;
-      mkdirSync(dirname(join(target, asset)), { recursive: true });
-      cpSync(join(ROOT, asset), join(target, asset));
     }
     cpSync(join(ROOT, 'templates', 'catpaw-skill.md'), join(target, 'SKILL.md'));
   } catch (error) {

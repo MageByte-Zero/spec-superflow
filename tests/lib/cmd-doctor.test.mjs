@@ -2,12 +2,32 @@
 // Tests for scripts/lib/cmd-doctor.mjs check functions
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 
 let tempDir;
+
+it('doctor checks its own installation and fails for a broken copy', t => {
+  const tmp = mkdtempSync(join(tmpdir(), 'ssf-doctor-cli-'));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const cli = 'scripts/spec-superflow.mjs';
+  const doctor = (root, cwd) => spawnSync(process.execPath, [join(root, cli), 'doctor'], { cwd, encoding: 'utf8' });
+
+  const installed = doctor(process.cwd(), tmp);
+  assert.equal(installed.status, 0, installed.stderr);
+  assert.match(installed.stdout, /All checks passed/);
+
+  mkdirSync(join(tmp, 'scripts/lib'), { recursive: true });
+  for (const file of [cli, 'scripts/lib/cmd-doctor.mjs', 'scripts/lib/platform-runtime-inventory.mjs']) {
+    copyFileSync(file, join(tmp, file));
+  }
+  const broken = doctor(tmp, process.cwd());
+  assert.equal(broken.status, 1);
+  assert.match(broken.stdout, /skills\/ directory not found/);
+});
 
 describe('cmd-doctor: checkVersionConsistency()', () => {
   let checkVersionConsistency;
@@ -377,7 +397,7 @@ describe('cmd-doctor: checkRuntimeDistribution()', () => {
     const result = checkRuntimeDistribution(process.cwd());
 
     assert.equal(result.pass, true, result.message);
-    assert.match(result.message, /17 platforms/);
+    assert.match(result.message, /19 platforms/);
   });
 
   it('reports an unrewritten plugin-root placeholder as an upgrade issue', () => {
@@ -396,17 +416,17 @@ describe('cmd-doctor: checkRuntimeDistribution()', () => {
     }
   });
 
-  it('checks code-reviewer as a portable runtime skill', () => {
-    const root = mkdtempSync(join(tmpdir(), 'ssf-doctor-code-reviewer-'));
+  it('checks spec-writer as a portable runtime skill', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ssf-doctor-spec-writer-'));
     try {
-      mkdirSync(join(root, 'skills', 'code-reviewer'), { recursive: true });
+      mkdirSync(join(root, 'skills', 'spec-writer'), { recursive: true });
       writeFileSync(join(root, 'package.json'), JSON.stringify({ version: '1.2.3' }));
-      writeFileSync(join(root, 'skills', 'code-reviewer', 'SKILL.md'),
+      writeFileSync(join(root, 'skills', 'spec-writer', 'SKILL.md'),
         'node "${CLAUDE_PLUGIN_ROOT}/scripts/spec-superflow.mjs" execution review demo');
 
       const result = checkRuntimeDistribution(root);
       assert.equal(result.pass, false);
-      assert.match(result.message, /code-reviewer: plugin-root placeholder remains/);
+      assert.match(result.message, /spec-writer: plugin-root placeholder remains/);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

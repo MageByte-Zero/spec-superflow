@@ -2,41 +2,19 @@
 
 spec-superflow is a self-contained, zero-runtime-dependency workflow plugin for AI coding tools.
 
-Current version: v2.1.0.
+Current version: v3.0.0.
 
-## Default v2 flow
+## Usage
 
-- New work has two paths: direct or planned.
-- Direct records the requested scope and requires final verification.
-- Planned requires proposal.md and tasks.md, one approval, an authoritative schema-2 execution plan, one final review, and final verification.
-- specs/ and design.md are created only when the change needs them.
-- Current-session inline execution is the default. SDD/subagents and wave reviews are opt-in.
-- A feature branch in the current checkout is the default isolation. Worktrees are opt-in.
-- Ordinary diagnosis stays in executing. Failed evidence is never rewritten as success.
-- Existing v1 changes retain their legacy workflow, approvals, contracts, and recovery rules.
+Invoke specialists directly for clarification, design, diagnosis, review or baseline synchronization. Use workflow-start for implementation, delivery and recovery. Bounded changes require no workflow files or commands. Use spec.md for durable requirements, design.md for architecture and tasks.md for complex work or handoff.
 
-## Primary commands
+- Initialize a new managed change once with ssf init changes/<name>. Add --tasks for continuity, --approval for formal approval or --base per affected capability before publication work.
+- ssf resume <dir> --json returns tasks, handoff and gaps. Check evidence and effects before continuing.
+- ssf workflow check <dir> includes validate. Run once for current materials. Replay changed critical assertions from the original baseline in isolation or report the gap.
+- Review ssf sync <dir> --preview before an authorized --apply <digest>.
 
-- `ssf workflow start <dir> --path direct --scope <request>`
-- `ssf workflow start <dir> --path planned --confirm --reason <approval> [--mode sdd]`
-- `ssf workflow complete <dir> --verification-command <command>`
-- `ssf workflow complete <dir> --accept-risk --confirm --reason <decision>`
-- `ssf isolate <dir> [--worktree]`
-- `ssf resume [dir]`
-- `ssf validate <dir>`
-- `ssf sync <dir>`
-- `ssf finish <dir>`
-
-## Key documents
-
-- README.md: Chinese v2 overview and usage
-- docs/README_en.md: English v2 overview and usage
-- INSTALL.md: installation for 19 supported platforms
-- docs/state-machine.md: full legacy and recovery state reference
-- docs/artifact-contract.md: artifact roles and compatibility contracts
-- CHANGELOG.md: version history
-- CONTRIBUTING.md: contribution guide
+See README.md, INSTALL.md and templates/v3.md. Use the CLI supplied with the skill.
 
 ## Activation
 
-Use the workflow only when the user explicitly requests spec-superflow or when the active change contains `.spec-superflow.yaml`. Codex manifests suppress SessionStart hooks, so ordinary Codex sessions receive no automatic workflow injection.
+Use the workflow only when the user explicitly requests spec-superflow or asks to resume an existing marked change. Codex manifests suppress SessionStart hooks, so ordinary Codex sessions receive no automatic workflow injection.

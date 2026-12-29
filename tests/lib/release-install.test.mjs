@@ -15,7 +15,7 @@ before(() => {
   scratch = mkdtempSync(join(tmpdir(), 'ssf-release-install-'));
   source = join(scratch, 'source');
   mkdirSync(source);
-  for (const asset of ['scripts', 'skills', 'commands', 'docs', 'templates', 'dist', 'hooks', 'package.json']) {
+  for (const asset of ['scripts', 'skills', 'commands', 'templates', 'dist', 'hooks', 'package.json']) {
     cpSync(join(ROOT, asset), join(source, asset), { recursive: true });
   }
   const git = args => execFileSync('git', ['-C', source, ...args], { stdio: 'pipe' });
@@ -90,8 +90,8 @@ for (const platform of ['qoder', 'cursor', 'zcode', 'workbuddy', 'codebuddy']) {
         assert.ok(existsSync(runtime));
         const version = execFileSync(process.execPath, [runtime, '--version'], { encoding: 'utf8' });
         assert.equal(version.trim(), JSON.parse(readFileSync(join(source, 'package.json'), 'utf8')).version);
-        const asset = execFileSync(process.execPath, [runtime, 'runtime', 'asset', 'read', 'docs/legacy-workflow.md'], { encoding: 'utf8' });
-        assert.equal(asset.trimEnd(), readFileSync(join(source, 'docs', 'legacy-workflow.md'), 'utf8').trimEnd());
+        const asset = execFileSync(process.execPath, [runtime, 'runtime', 'asset', 'read', 'templates/v3.md'], { encoding: 'utf8' });
+        assert.equal(asset.trimEnd(), readFileSync(join(source, 'templates', 'v3.md'), 'utf8').trimEnd());
       }
       assert.deepEqual(readdirSync(temp), [], 'release staging must be removed after success or failure');
     });

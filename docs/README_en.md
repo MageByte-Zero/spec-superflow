@@ -1,6 +1,6 @@
 <h1 align="center">spec-superflow</h1>
 
-<p align="center"><strong>A lean, recoverable AI coding workflow from agreed scope to verified completion</strong></p>
+<p align="center"><strong>On-demand engineering skills and recoverable handoffs</strong></p>
 
 <p align="center">
   <a href="../LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License"></a>
@@ -9,157 +9,53 @@
 </p>
 
 <p align="center">
-  <a href="#quick-start">Quick start</a> · <a href="#two-execution-paths">Execution paths</a> · <a href="#installation">Installation</a> · <a href="#commands">Commands</a> · <a href="../README.md">中文</a>
+  <a href="#quick-start">Quick start</a> · <a href="#materials">Materials</a> · <a href="#installation">Installation</a> · <a href="#commands">Commands</a> · <a href="../README.md">中文</a>
 </p>
 
 ---
 
-spec-superflow combines OpenSpec-style planning with Superpowers-style verification discipline in one self-contained plugin. v2 gives new work two entry points: execute a clear, bounded change directly, or approve one short plan before implementation.
+Current: `v3.0.0`
 
-Current: `v2.1.0`
-
-The defaults minimize overhead: execute in the current session, review once at the end, verify once at completion, and keep ordinary debugging inside execution. Subagents, per-wave reviews, and worktrees are explicit choices.
-
-Marketplace and platform installers upgrade each skill together with its same-version CLI runtime. Skills invoke only the runtime bundled with that installation, never an unrelated older `ssf` found on `PATH`.
-
-Default skills describe v2 direct/planned execution. Existing changes with legacy receipts or execution plans load [legacy recovery](legacy-workflow.md) only when needed; their approvals and receipts are preserved.
-
-## Why v2
-
-The old flow classified work into several modes and copied state across planning, contracts, execution, and reviews. It could constrain complex work, but charged the same fixed cost to ordinary changes and could bounce between phases when receipts were stale or damaged.
-
-v2 removes the intake questionnaire and handwritten `execution-contract.md` for new work. One execution plan is the sole basis for implementation.
-
-| Previous default | v2 default |
-|---|---|
-| Five workflow modes | `direct` or `planned` |
-| Four planning documents plus a contract | proposal/design/tasks plus one delta spec per declared capability; no handwritten contract |
-| Approval at several phases | One approval of the concrete plan |
-| SDD/subagents and task reviews | Current-session execution and one final review |
-| Automatic worktree | Feature branch in the current checkout; worktree by request |
-| Separate debugging state | Ordinary diagnosis stays in `executing` |
-| Several caches can veto a plan | The approved schema v2 execution plan is the only decision record |
-
-Existing changes keep their files, execution progress, and review history, and are not silently migrated or reset; however, old approvals are invalid under the path-bound digest, and resuming an old task requires re-registration and fresh approval under the current flow.
+Opt in explicitly. This plugin combines OpenSpec-style deltas with Superpowers verification practices. No runtime dependencies.
 
 ## Quick start
 
-Node.js 20+ is required.
+Use `workflow-start` for implementation, delivery checks, recovery or general requests. Call a specialist directly when needed. There is no fixed sequence.
+
+- `need-explorer` resolves consequential ambiguity.
+- `spec-writer` addresses requirements and architecture. Load design references only for open questions.
+- `bug-investigator` isolates difficult failures.
+- `code-reviewer` independently examines designs or changes.
+- `spec-merger` previews and applies separately authorized baseline updates.
+
+A bounded fix needs no workflow files or commands. Verify the original failure and scope. For design or review alone, use the project document and stop at the requested boundary.
+
+## Materials
+
+Reuse existing project documents and checklists. Use plain Markdown. Keep acceptance in spec.md, architecture decisions and domain tradeoffs in design.md, and complex deliverables, evidence and handoff in tasks.md. Check access before handing off ignored files.
+
+## Commands
+
+Use the bundled CLI. For CLI recovery, formal approval or publication initialize a new change once. For example, to hand off work across sessions run
 
 ```bash
-npm install -g spec-superflow
-mkdir -p changes/fix-login-timeout
+ssf init changes/limit --tasks
+# Write changes/limit/tasks.md
+# Only after context loss or takeover
+ssf resume changes/limit --json
+# Once at delivery, includes validate
+ssf workflow check changes/limit --json
 ```
 
-Use direct execution when the outcome, boundary, and verification are already clear:
+Use `ssf init changes/limit --extend --tasks --approval spec` to add safeguards without resetting progress. Record new baselines before drafting their Deltas. For complex work, reference identifiers like `[R1]` on both a Spec bullet and a task line. Recovery reports missing references and partial results even on error. Keep one short checkbox per outcome and update a single `## Handoff` in place with missing decisions, failures, constraints, receipts and evidence pointers. Use validate for drafts. The delivery check includes local and Delta validation and omits the handoff body. Reuse unchanged evidence. When critical test expectations change, replay original assertions against the new implementation in isolation or report the gap. The CLI does not run project tests. Publication needs hard links and a short project lock. Preserve recovery directories after conflicts.
 
-```bash
-ssf workflow start changes/fix-login-timeout \
-  --path direct \
-  --scope "Fix login timeout without changing the authentication protocol"
-
-ssf workflow complete changes/fix-login-timeout \
-  --verification-command "npm test"
-```
-
-When scope needs agreement, create the complete planning set:
-
-```text
-changes/add-session-refresh/
-├── proposal.md               # outcome, boundaries, acceptance, risks
-├── design.md                 # decisions and the affected-capability list
-├── specs/add-session/spec.md # one delta spec per capability declared in design
-└── tasks.md                  # ordered checkbox tasks and the check result for each task
-```
-
-Register the plan, then show each artifact's path, per-file SHA-256, the combined hash and a 3-5 line summary to the user; do not paste full contents unless the user asks. Only after explicit approval record the receipt and start:
-
-```bash
-ssf workflow start changes/add-session-refresh --path planned
-# Prints per-file hashes, the artifacts hash and token; approve only after the user has seen every artifact path and summary (full text on request)
-ssf workflow approve changes/add-session-refresh \
-  --proposal-hash "<proposal sha256>" \
-  --artifacts-hash "<artifacts sha256>" \
-  --token "<pending token>" \
-  --approval-quote "<the user's exact words>"
-
-ssf workflow start changes/add-session-refresh \
-  --path planned
-# An approval covering the current artifacts is reused; add --reason only to record a specific decision
-
-ssf workflow complete changes/add-session-refresh \
-  --verification-command "npm test"
-```
-
-A docs, config or tooling-only change without behavior changes may use `--minimal-plan "<one-line description>"`; the description is recorded in the pending request and receipt and shown to the user, never silently applied.
-
-Editing `proposal.md`, `tasks.md`, specs or design after approval invalidates the receipt; show the changed paths, hashes and summary, then approve again. When the approval is stale, invalid or missing, `workflow complete` refuses both verified and accepted-risk delivery and keeps the change in executing until the current plan is reapproved.
-
-Planned work defaults to an `inline + final` execution plan. Add `--mode sdd` only when delegation is wanted. Run `ssf isolate <dir> --worktree` only when the change needs a separate checkout.
-
-## Two execution paths
-
-### Direct
-
-Direct fits work with a clear intent, bounded impact, and reproducible verification. It creates no planning pack, recommendation receipt, or execution contract. It records the requested scope and final verification.
-
-If the scope grows, add `proposal.md` and `tasks.md`, then upgrade to planned with one explicit approval. No state-machine restart is required.
-
-### Planned
-
-Planned fits cross-module changes, public interfaces, data semantics, installers, state machines, or any work that needs scope agreement first.
-
-- `proposal.md`: outcome, non-goals, acceptance criteria, and major risks.
-- `design.md`: decisions plus the `## Affected Capabilities` list.
-- `specs/<capability>/spec.md`: one non-empty delta spec per capability declared in design, matching the list one-to-one.
-- `tasks.md`: uniquely numbered checkbox tasks with completion criteria and check results.
-- Missing `design.md` or a declared capability's spec blocks approval; a docs/config/tooling-only change must record `--minimal-plan "<description>"` instead.
-
-Implementation is serial in the current session by default, followed by a review of the complete Git range. Failed reviews use stable issue IDs. Only three unresolved failures for the same issue require human adjudication; unrelated findings do not share a retry budget.
-
-## Completion and recovery
-
-`workflow complete` runs final verification once. Planned work also requires completed tasks, a current final review, synchronization of any delta specs, and a recorded approval covering the current planning artifacts; stale, invalid or missing approvals block both verified and accepted-risk completion until reapproved. A failure remains in execution for repair and never becomes a forged pass.
-
-“Completion” means saving results that a person can check: the verification command, its exit code, the Git range covered by review, and whether each check passed. A successful verification records `verified`. Only an explicit human decision to ship with a known issue records `accepted-risk`. A failed check, empty review range, or damaged record cannot count as completion.
-
-To end with a known issue after an explicit human decision:
-
-```bash
-ssf workflow complete changes/example \
-  --accept-risk \
-  --confirm \
-  --reason "Accept the documented compatibility limit for separate follow-up"
-```
-
-The outcome is `accepted-risk`; the original failures remain recorded, and the branch is not integrated automatically.
-
-Recover existing work with:
-
-```bash
-ssf resume changes/example
-ssf checkpoint list changes/example
-```
-
-Missing or damaged approval records, review results, or Git range information fail explicitly. Defaults never synthesize success. See the [state-machine reference](state-machine.md) for legacy and recovery rules.
-
-## Git isolation
-
-The default creates a feature branch in the current checkout:
-
-```bash
-ssf isolate changes/example
-```
-
-Opt into a worktree only when concurrent checkouts are useful:
-
-```bash
-ssf isolate changes/example --worktree
-```
-
-The repository, branch, and path are recorded and checked during recovery. `ssf finish` only integrates a verified isolation branch. Failed verification preserves the branch and checkout for repair.
+Add `--approval spec,design` at initialization for formal approval of those files. Task progress stays independent. For publication capture each capability with `--base <name>` before work. Compare `sync <dir> --preview` against the original baseline. Only use `sync <dir> --apply <digest>` after verifying behavior and permission. A local check alone cannot establish acceptance. See the [bundled guide](../templates/v3.md).
 
 ## Installation
+
+Use Node.js 20 or later. Until your channel offers v3, use the local source as described in [INSTALL.md](../INSTALL.md). Verify the bundled CLI version before use.
+
+**Upgrading from v2**. Keep your existing task files. Start new work in a fresh directory. v3 does not migrate or resume older tasks. Upgrade the skills and CLI together and check that only the six skills above are active.
 
 ### Claude Code
 
@@ -171,11 +67,11 @@ The repository, branch, and path are recorded and checked during recovery. `ssf 
 ### OpenAI Codex CLI / App
 
 ```bash
-codex plugin marketplace add MageByte-Zero/spec-superflow --ref v2.0.1
+codex plugin marketplace add MageByte-Zero/spec-superflow --ref v3.0.0
 codex plugin add spec-superflow@spec-superflow
 ```
 
-Codex does not enable SessionStart injection; invoke `workflow-start` only when needed, or recover an existing spec-superflow change.
+Codex does not enable SessionStart injection. Call the requested specialist directly or use `workflow-start` for implementation, delivery and recovery.
 
 ### Cursor
 
@@ -202,37 +98,9 @@ gemini extensions install https://github.com/MageByte-Zero/spec-superflow
 node scripts/spec-superflow.mjs package-catpaw ./catpaw-spec-superflow
 ```
 
-Import the generated folder from CatPaw's Skills page. It contains the matching CLI and all nine workflow skills; reimport the whole folder when upgrading. This command is planned for the next release. Package structure and local CLI behavior have been tested; CatPaw client acceptance is pending.
+Import the generated folder from CatPaw's Skills page. It contains the matching CLI and all six independent skills. Reimport the whole folder when upgrading. Package structure and local CLI behavior have been tested. CatPaw client acceptance is pending.
 
 The project also supports 19 AI coding platforms. See [INSTALL.md](../INSTALL.md) for every installer and uninstall path, and the [platform matrix](platform-matrix.md) for capability differences.
-
-## Commands
-
-| Command | Purpose |
-|---|---|
-| `ssf workflow start <dir> --path direct|planned` | Start new work |
-| `ssf workflow complete <dir> ...` | Verify and record delivery |
-| `ssf isolate <dir> [--worktree]` | Create a feature branch or explicit worktree |
-| `ssf resume [dir]` | Read recovery context |
-| `ssf checkpoint save|list|show` | Save or read task recovery points |
-| `ssf validate <dir>` | Validate planning artifacts and delta specs |
-| `ssf sync <dir>` | Atomically publish delta specs to the baseline |
-| `ssf doctor` | Check installation, versions, and assets |
-| `ssf finish <dir>` | Verify and merge recorded isolation |
-| `ssf package-catpaw <new-dir>` | Create a complete Skill folder for CatPaw import |
-
-Run `ssf --help` for the full command list. `workflow recommend/select/accept`, legacy execution plans, and the eight-state router remain only for v1 recovery.
-
-## Design boundaries
-
-- **Planning on demand:** small changes do not pay the fixed cost of full SDD.
-- **One authorization source:** the schema v2 plan carries approval and execution mode for new planned work.
-- **Evidence first:** empty Git ranges, truncated scopes, damaged hashes, and stale reviews cannot pass.
-- **Visible human decisions:** users may accept risk, but the reason remains recorded and verification is never forged.
-- **Zero runtime dependencies:** the CLI uses Node.js standard libraries; TypeScript is build-only.
-- **Context on demand:** ordinary sessions should not receive the full workflow through global rules or SessionStart hooks.
-
-The project draws from [OpenSpec](https://github.com/Fission-AI/OpenSpec) for specification structure and [Superpowers](https://github.com/obra/superpowers) for TDD, debugging, and review discipline. Neither is a runtime dependency.
 
 ## Development
 

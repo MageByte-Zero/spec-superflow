@@ -24,18 +24,12 @@ Do not copy only `spec-superflow.js` into another project; the plugin reads `../
 
 ### Manual Skills Symlink
 
-OpenCode discovers agent skills from project skill directories. For a specific project:
+OpenCode discovers agent skills from project skill directories. Only create this link if the target does not exist. Keep the full checkout available.
 
 ```bash
 git clone https://github.com/MageByte-Zero/spec-superflow.git
 mkdir -p your-project/.agents
 ln -s /absolute/path/to/spec-superflow/skills your-project/.agents/skills
-```
-
-If symlinks are not available, copy instead:
-
-```bash
-cp -R /absolute/path/to/spec-superflow/skills your-project/.agents/skills
 ```
 
 ## Usage
@@ -58,4 +52,4 @@ Or explicitly:
 
 1. Verify that `.agents/skills/workflow-start/SKILL.md` exists.
 2. Restart OpenCode after adding or changing the skill directory.
-3. Use a real directory copy instead of a symlink if your environment does not follow symlinks.
+3. Use plugin mode if the client does not follow symlinks. Copying only the skills leaves the bundled CLI behind.

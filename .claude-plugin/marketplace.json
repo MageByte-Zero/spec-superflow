@@ -1,6 +1,6 @@
 {
   "name": "spec-superflow",
-  "description": "Lean spec workflow with direct or planned execution and evidence-based completion.",
+  "description": "Opt-in coding skills with recoverable tasks, scoped approvals and evidence-based delivery.",
   "owner": {
     "name": "MageByte",
     "url": "https://github.com/MageByte-Zero"
@@ -8,8 +8,8 @@
   "plugins": [
     {
       "name": "spec-superflow",
-      "description": "Two-path workflow with optional planning, final review, recoverable state, and delta spec sync.",
-      "version": "2.1.0",
+      "description": "Opt-in coding skills with recoverable tasks, scoped approvals and evidence-based delivery.",
+      "version": "3.0.0",
       "source": "./",
       "author": {
         "name": "MageByte",

@@ -1,107 +1,83 @@
 {
-  "timestamp": "2026-09-20T10:34:48.613Z",
+  "timestamp": "2026-12-28T09:52:20.045Z",
   "note": "Catalog estimate only. Inactive hook sessions emit no context; the hook component measures its active-state message. Other components are loaded conditionally. This is not a runtime session, repeated-read, subagent, latency, or cost benchmark.",
   "components": [
     {
       "path": "hooks/session-start",
       "label": "hook active context (inactive sessions inject 0)",
       "lines": 1,
-      "chars": 70,
-      "estimatedTokens": 18,
+      "chars": 98,
+      "estimatedTokens": 25,
       "measurement": "shell-message"
     },
     {
       "path": ".claude/always/phase-guard.md",
       "label": "phase-guard (claude)",
-      "lines": 3,
-      "chars": 177,
-      "estimatedTokens": 61,
+      "lines": 4,
+      "chars": 142,
+      "estimatedTokens": 59,
       "measurement": "file-source"
     },
     {
       "path": "GEMINI.md",
       "label": "phase-guard (gemini)",
-      "lines": 13,
-      "chars": 712,
-      "estimatedTokens": 178,
+      "lines": 6,
+      "chars": 377,
+      "estimatedTokens": 95,
       "measurement": "file-source"
     },
     {
       "path": "skills/workflow-start/SKILL.md",
       "label": "skill: workflow-start",
-      "lines": 64,
-      "chars": 4904,
-      "estimatedTokens": 1226,
+      "lines": 19,
+      "chars": 1716,
+      "estimatedTokens": 429,
       "measurement": "file-source"
     },
     {
       "path": "skills/need-explorer/SKILL.md",
       "label": "skill: need-explorer",
-      "lines": 74,
-      "chars": 2955,
-      "estimatedTokens": 739,
+      "lines": 11,
+      "chars": 690,
+      "estimatedTokens": 173,
       "measurement": "file-source"
     },
     {
       "path": "skills/spec-writer/SKILL.md",
       "label": "skill: spec-writer",
-      "lines": 84,
-      "chars": 4947,
-      "estimatedTokens": 1237,
-      "measurement": "file-source"
-    },
-    {
-      "path": "skills/contract-builder/SKILL.md",
-      "label": "skill: contract-builder",
-      "lines": 90,
-      "chars": 4402,
-      "estimatedTokens": 1101,
-      "measurement": "file-source"
-    },
-    {
-      "path": "skills/build-executor/SKILL.md",
-      "label": "skill: build-executor",
-      "lines": 72,
-      "chars": 7052,
-      "estimatedTokens": 1763,
+      "lines": 15,
+      "chars": 1445,
+      "estimatedTokens": 362,
       "measurement": "file-source"
     },
     {
       "path": "skills/bug-investigator/SKILL.md",
       "label": "skill: bug-investigator",
-      "lines": 102,
-      "chars": 5743,
-      "estimatedTokens": 1436,
+      "lines": 11,
+      "chars": 925,
+      "estimatedTokens": 232,
       "measurement": "file-source"
     },
     {
       "path": "skills/code-reviewer/SKILL.md",
       "label": "skill: code-reviewer",
-      "lines": 86,
-      "chars": 5089,
-      "estimatedTokens": 1273,
-      "measurement": "file-source"
-    },
-    {
-      "path": "skills/release-archivist/SKILL.md",
-      "label": "skill: release-archivist",
-      "lines": 34,
-      "chars": 3356,
-      "estimatedTokens": 839,
+      "lines": 19,
+      "chars": 1496,
+      "estimatedTokens": 374,
       "measurement": "file-source"
     },
     {
       "path": "skills/spec-merger/SKILL.md",
       "label": "skill: spec-merger",
-      "lines": 74,
-      "chars": 4508,
-      "estimatedTokens": 1127,
+      "lines": 15,
+      "chars": 1337,
+      "estimatedTokens": 335,
       "measurement": "file-source"
     }
   ],
   "totals": {
-    "lines": 697,
-    "chars": 43915,
-    "estimatedTokens": 10998
+    "lines": 101,
+    "chars": 8226,
+    "estimatedTokens": 2084
   }
 }

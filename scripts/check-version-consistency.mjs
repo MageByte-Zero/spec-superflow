@@ -62,7 +62,7 @@ for (const check of JSON_CHECKS) {
 // Note: CLAUDE.md is intentionally gitignored (project-local AI instructions).
 const TEXT_CHECKS = [
   { file: 'README.md',              extract: /当前版本：`v(\d+\.\d+\.\d+)`/ },
-  { file: 'INSTALL.md',             extract: /当前发布版本：\*\*v(\d+\.\d+\.\d+)\*\*/ },
+  { file: 'INSTALL.md',             extract: /当前源码版本：\*\*v(\d+\.\d+\.\d+)\*\*/ },
   { file: 'docs/README_en.md',      extract: /Current: `v(\d+\.\d+\.\d+)`/ },
   { file: 'hooks/session-start',    extract: /# v(\d+\.\d+\.\d+): conditional injection/ },
   { file: 'llms.txt',               extract: /Current version: v(\d+\.\d+\.\d+)\./ },
@@ -86,13 +86,8 @@ for (const check of TEXT_CHECKS) {
 }
 
 const RUNTIME_FILES = [
-  'workflow-start', 'need-explorer', 'spec-writer', 'contract-builder',
-  'build-executor', 'code-reviewer', 'bug-investigator', 'release-archivist', 'spec-merger',
+  'workflow-start', 'spec-writer', 'spec-merger',
 ].map(skill => `skills/${skill}/SKILL.md`).concat([
-  'skills/build-executor/implementer-prompt.md',
-  'skills/build-executor/re-review-prompt.md',
-  'skills/build-executor/task-reviewer-prompt.md',
-  'skills/code-reviewer/code-reviewer-prompt.md',
   'commands/ssf/resume.md',
   'commands/ssf/switch.md',
   'commands/ssf/save.md',
@@ -106,9 +101,9 @@ for (const file of RUNTIME_FILES) {
   const content = readFileSync(fp, 'utf8');
   if (/npx --yes --package spec-superflow@\d+\.\d+\.\d+ ssf/.test(content)) {
     errors.push({ file, found: 'FIXED_NPM_RUNTIME_FOUND', expected: 'bundled runtime' });
-  } else if (/\bssf\s+(?:audit|checkpoint|config|debug|doctor|execution|finish|handoff|inject|isolate|list|resume|runtime|save|state|switch|sync|validate|version|workflow)\b/.test(content)) {
+  } else if (/\bssf\s+(?:doctor|init|list|resume|runtime|switch|sync|validate|version|workflow)\b/.test(content)) {
     errors.push({ file, found: 'PATH_RUNTIME_FOUND', expected: 'bundled runtime' });
-  } else if (!content.includes('node "<plugin-root>/scripts/spec-superflow.mjs"') || !/\bSSF\s+(?:audit|checkpoint|config|debug|doctor|execution|finish|handoff|inject|isolate|list|resume|runtime|save|state|switch|sync|validate|version|workflow)\b/.test(content)) {
+  } else if (!content.includes('node "<plugin-root>/scripts/spec-superflow.mjs"') || !/\bSSF\s+(?:doctor|init|list|resume|runtime|switch|sync|validate|version|workflow)\b/.test(content)) {
     errors.push({ file, found: 'SOURCE_RUNTIME_COMMAND_NOT_FOUND', expected: 'bundled SSF runtime' });
   }
 }

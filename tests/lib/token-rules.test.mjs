@@ -101,12 +101,12 @@ describe('spec publication documentation contract', () => {
   it('keeps Purpose optional for delta specs while documenting deterministic publication behavior', () => {
     const template = read('templates/spec.md');
     const merger = read('skills/spec-merger/SKILL.md');
-    const artifactContract = read('docs/artifact-contract.md');
+    const artifactContract = read('templates/v3.md');
 
     assert.match(template, /## Purpose[\s\S]*可选/,
       'the delta template must present Purpose as an optional extension');
     assert.match(template, /可省略/,
-      'legacy delta specs must remain valid without a Purpose section');
+      'delta specs must remain valid without a Purpose section');
     assert.match(merger, /only when creating a canonical main spec/i,
       'Purpose handling must be limited to new main specs');
     assert.match(merger, /deterministic default Purpose/i,
@@ -120,78 +120,12 @@ describe('spec publication documentation contract', () => {
   });
 });
 
-describe('SDD focused re-review documentation contract', () => {
-  it('keeps repair dispatch CLI-governed and escalates a bounded re-review loop', () => {
-    const executor = read('skills/build-executor/SKILL.md');
-    const implementer = read('skills/build-executor/implementer-prompt.md');
-    const reviewer = read('skills/build-executor/task-reviewer-prompt.md');
-    const rereviewer = read('skills/build-executor/re-review-prompt.md');
 
-    assert.match(executor, /execution show <dir> --json[\s\S]*repair/i,
-      'the controller must read CLI repair state before dispatching a repair');
-    assert.match(executor, /focused repair.*focused re-review/is,
-      'the first two failed reviews must remain focused recovery rounds');
-    assert.match(executor, /adjudication/i,
-      'a third unresolved review must stop automatic dispatch for adjudication');
-    assert.match(executor, /new evidence|new context|specific strategy change/i,
-      'an implementer retry must add concrete information instead of repeating the same attempt');
-    assert.match(executor, /objective.*bounded files/is,
-      'retry context must stay focused instead of repeating the planning pack');
-    assert.match(executor, /ssf execution review[\s\S]*--verdict <pass\|fail>/i,
-      'every re-review must be persisted through the CLI receipt command');
-    assert.doesNotMatch(executor, /(?:write|edit|modify) a repair-state file to (?:continue|resolve|record)/i,
-      'the controller must not be instructed to mutate repair-state files directly');
-
-    assert.match(rereviewer, /scoped diff/i,
-      'the re-review prompt must constrain review to the repair diff');
-    assert.match(rereviewer, /previous review/i,
-      'the re-review prompt must retain the prior finding as review context');
-    assert.match(rereviewer, /adjudication/i,
-      'the re-review prompt must stop at the circuit-breaker state');
-    assert.match(implementer, /repair round/i,
-      'implementers must receive the repair round as additional evidence');
-    assert.match(reviewer, /repair scope/i,
-      'reviewers must verify that a repair stays within its declared scope');
-  });
-});
-
-describe('build executor continuity protocol contract', () => {
-  it('continues authorized work and recovers from persisted evidence', () => {
-    const executor = read('skills/build-executor/SKILL.md');
-    assert.match(executor, /Continue without requesting permission between authorized tasks/i);
-    assert.match(executor, /pending task or review is not a reason to end/i);
-    assert.match(executor, /do not promise autonomous background/i);
-    assert.match(executor, /execution show.*interruptions/is);
-    assert.match(executor, /progress entry/i);
-  });
-});
-
-describe('planning document readability contract', () => {
-  it('keeps one human review gate and moves execution ritual out of planning documents', () => {
-    const writer = read('skills/spec-writer/SKILL.md');
-    const proposal = read('templates/proposal.md');
-    const design = read('templates/design.md');
-    const tasks = read('templates/tasks.md');
-
-    assert.match(writer, /without pausing between individual artifacts/i);
-    assert.match(writer, /one concrete plan for approval/i);
-    assert.doesNotMatch(writer, /SSF state set.*dp_2/);
-    assert.match(writer, /Self-check five questions once/i);
-    assert.match(proposal, /完成证明/);
-    assert.match(proposal, /Scope[\s\S]*In Scope[\s\S]*Out of Scope/);
-    assert.match(design, /后果/);
-    assert.match(tasks, /交付与证明/);
-    assert.match(tasks, /execution contract \/ task brief/i);
-    assert.doesNotMatch(tasks, /1\.2 运行测试并确认失败/);
-  });
-});
 
 describe('test-quality guidance contract', () => {
   it('teaches falsifiable behavior tests without changing the existing mode boundaries', () => {
-    const guide = read('skills/build-executor/writing-good-tests.md');
-    const executor = read('skills/build-executor/SKILL.md');
-    const implementer = read('skills/build-executor/implementer-prompt.md');
-    const reviewer = read('skills/build-executor/task-reviewer-prompt.md');
+    const guide = read('templates/writing-good-tests.md');
+    const executor = read('skills/workflow-start/SKILL.md');
 
     assert.match(guide, /可观察行为/,
       'the guide must make the behavior under test observable');
@@ -204,16 +138,6 @@ describe('test-quality guidance contract', () => {
     assert.match(guide, /纯文档[\s\S]*不需要[\s\S]*单元测试/,
       'documentation-only tasks must not be asked to invent unit tests');
 
-    for (const [name, content] of Object.entries({ executor, implementer, reviewer })) {
-      assert.match(content, /writing-good-tests\.md/,
-        `${name} must point agents to the shared test-quality guide`);
-    }
-
-    assert.match(read('docs/legacy-workflow.md'), /Quick follows the verification strategy persisted in its receipt/,
-      'Quick must retain its user-selected verification strategy');
-    assert.match(read('docs/legacy-workflow.md'), /Tweak skips TDD/,
-      'Tweak must retain its direct-edit boundary');
-    assert.match(read('docs/legacy-workflow.md'), /Full and legacy Hotfix use RED → GREEN → REFACTOR/,
-      'Full work must retain the TDD iron law');
+    assert.match(executor, /writing-good-tests\.md/);
   });
 });

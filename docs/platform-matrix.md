@@ -2,7 +2,7 @@
 
 spec-superflow 共支持 **19 个** AI 编程平台。每个平台按三层接入：
 
-- **Skills** — 9 个 skill 部署到平台技能目录（`${CLAUDE_PLUGIN_ROOT}` 重写为绝对路径）。
+- **Skills** — 6 个 skill 部署到平台技能目录。本地安装器将运行时命令绑定到同包 CLI。
 - **Rules** — phase-guard 规则文件部署到平台规则目录，被平台自动加载为常驻上下文（守卫机制）。
 - **Hooks** — SessionStart 上下文注入钩子（仅在该平台原生支持且已验证时接入）。
 
@@ -30,11 +30,11 @@ spec-superflow 共支持 **19 个** AI 编程平台。每个平台按三层接�
 | 18 | Pi | ✅ | —（无规则目录） | — |
 | 19 | Qoder | ✅ | `.qoder/rules/` · md | — |
 
-> ¹ Kiro / Windsurf / Qwen / Amazon Q 平台原生支持 hooks（comet 源码确认 hookFormat 分别为 kiro / windsurf / qwen / claude-code），但 spec-superflow 的 SessionStart 钩子在这些平台的可用性尚未逐一验证，故 v0.8.13 暂不写入 hook 配置，避免塞入失效配置。上下文注入由 phase-guard 规则（平台自动加载）承担。后续版本将逐平台验证后补齐。
+> ¹ 这些平台的 SessionStart 钩子尚未逐一验证，安装器仅写入规则，提醒模型按需启用。
 
-Codex manifest 通过 `"hooks": {}` 抑制 `hooks/hooks.json` 自动发现，因此 CLI / App 只加载 skills，不会自动注入 SessionStart 上下文；新会话需显式调用 `workflow-start`。
+Codex manifest 通过 `"hooks": {}` 抑制 `hooks/hooks.json` 自动发现，因此 CLI / App 只加载 skills，不会自动注入 SessionStart 上下文；新会话可直接调用所需技能。
 
-另提供新版 CatPaw（妙手）的导入包预览：`ssf package-catpaw <new-dir>` 生成包含同版本 CLI 和九个流程技能的单一 Skill 文件夹，通过客户端导入。已验证本地包与 CLI，妙手客户端和云端模式尚未验收，因此暂不计入上表的完整平台支持。
+另提供新版 CatPaw（妙手）的导入包预览：`ssf package-catpaw <new-dir>` 生成包含同版本 CLI 和六个独立技能的单一 Skill 文件夹，通过客户端导入。已验证本地包与 CLI，妙手客户端和云端模式尚未验收，因此暂不计入上表的完整平台支持。
 
 ## 路径来源
 
